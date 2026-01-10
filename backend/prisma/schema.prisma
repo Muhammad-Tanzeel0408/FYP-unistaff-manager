@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Department {
+  id        Int    @id @default(autoincrement())
+  type      String?
+  name      String    @unique
+  status    String    @default("Active")
+  createdAt DateTime  @default(now())
+  employees Employee[]
+}
+
+model Designation {
+  id      Int    @id @default(autoincrement())
+  name    String  @unique
+  scale   String
+  status  String
+  employees Employee[]
+  history DesignationHistory[]
+}
+
+model Employee {
+  id               Int    @id @default(autoincrement())
+  designationId    Int
+  departmentId     Int
+  userId           Int?
+  name             String
+  fatherName       String
+  gender           String
+  domicile         String
+  cnic             String
+  dateOfBirth      DateTime?
+  dateOfJoining    DateTime?
+  dateOfLeaving    DateTime?
+  retirementDate   DateTime?
+  qualification    String?
+  researchPaper    String?
+  experience       String?
+  profileImagePath String?
+  mobileNumber     String
+  address          String
+  employeeStatus   String
+  status           String?
+  role             String
+  designation      Designation @relation(fields: [designationId], references: [id])
+  department       Department  @relation(fields: [departmentId], references: [id])
+  user             User?       @relation(fields: [userId], references: [id])
+  history          DesignationHistory[]
+  leaves           LeaveRequest[]
+  salarySlips      SalarySlip[]
+}
+
+model DesignationHistory {
+  id            Int       @id @default(autoincrement())
+  employeeId    Int
+  designationId Int
+  scale         String
+  promotionDate DateTime
+  isCurrent     Boolean   @default(false)
+  employee      Employee  @relation(fields: [employeeId], references: [id])
+  designation   Designation @relation(fields: [designationId], references: [id])
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  password     String
+  role         String
+  status       String   @default("Active")
+  isFirstLogin Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  notifications Notification[]
+  employees Employee[]
+}
+
+model OtpCode {
+  id        Int      @id @default(autoincrement())
+  email     String
+  otp       String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  @@index([email])
+}
+
+model LeaveRequest {
+  id             Int      @id @default(autoincrement())
+  employeeId     Int
+  type           String
+  fromDate       DateTime
+  toDate         DateTime
+  reason         String
+  attachmentPath String?
+  status         String    @default("Pending")
+  appliedAt      DateTime  @default(now())
+  reviewedBy     Int?
+  reviewComments String?
+  employee       Employee  @relation(fields: [employeeId], references: [id])
+}
+
+model SalaryMaster {
+  id          Int      @id @default(autoincrement())
+  grade       String
+  basic       Decimal   @db.Decimal(8,2)
+  allowances  Decimal   @db.Decimal(8,2)
+  deductions  Decimal   @db.Decimal(8,2)
+  effectiveAt DateTime
+  isActive    Boolean   @default(true)
+  slips       SalarySlip[]
+}
+
+model SalarySlip {
+  id         Int      @id @default(autoincrement())
+  salaryMasterId Int
+  employeeId Int
+  month      Int
+  year       Int
+  basic      Decimal   @db.Decimal(8,2)
+  allowances Decimal   @db.Decimal(8,2)
+  deductions Decimal   @db.Decimal(8,2)
+  netPay     Decimal   @db.Decimal(8,2)
+  generatedAt DateTime @default(now())
+  filePath   String?
+  employee   Employee  @relation(fields: [employeeId], references: [id])
+  salaryMaster SalaryMaster @relation(fields: [salaryMasterId], references: [id])
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  title     String
+  body      String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+}
+
