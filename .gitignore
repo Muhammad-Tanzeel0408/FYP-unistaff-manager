@@ -1,0 +1,93 @@
+# =========================
+# Backend (be) ignores
+# =========================
+
+# Dependencies
+be/node_modules/
+be/package-lock.json
+be/yarn.lock
+
+# Build output
+be/dist/
+be/build/
+
+# Environment variables
+be/.env
+be/.env.local
+be/.env.development.local
+be/.env.test.local
+be/.env.production.local
+
+# Logs
+be/logs/
+be/*.log
+be/npm-debug.log*
+be/yarn-debug.log*
+be/yarn-error.log*
+
+# Testing
+be/coverage/
+be/.nyc_output/
+
+# IDE
+be/.vscode/
+be/.idea/
+be/*.swp
+be/*.swo
+be/*~
+
+# OS
+be/.DS_Store
+be/Thumbs.db
+
+# Prisma
+be/prisma/migrations/
+
+
+# =========================
+# Frontend (fe) ignores
+# =========================
+
+# Miscellaneous
+fe/*.class
+fe/*.log
+fe/*.pyc
+fe/*.swp
+fe/.DS_Store
+fe/.atom/
+fe/.build/
+fe/.buildlog/
+fe/.history
+fe/.svn/
+fe/.swiftpm/
+fe/migrate_working_dir/
+
+# IntelliJ related
+fe/*.iml
+fe/*.ipr
+fe/*.iws
+fe/.idea/
+
+# VS Code (commented out by default)
+# fe/.vscode/
+
+# Flutter/Dart/Pub related
+fe/**/doc/api/
+fe/**/ios/Flutter/.last_build_id
+fe/.dart_tool/
+fe/.flutter-plugins-dependencies
+fe/.pub-cache/
+fe/.pub/
+fe/build/
+fe/coverage/
+
+# Symbolication related
+fe/app.*.symbols
+
+# Obfuscation related
+fe/app.*.map.json
+
+# Android Studio build artifacts
+fe/android/app/debug
+fe/android/app/profile
+fe/android/app/release
