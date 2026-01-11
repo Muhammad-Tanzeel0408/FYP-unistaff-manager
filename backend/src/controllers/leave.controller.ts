@@ -12,17 +12,17 @@ export const create = async (
   next: NextFunction,
 ) => {
   try {
-    const { employeeId, type, fromDate, toDate, reason } = req.body;
-    const empIdStr = Array.isArray(employeeId) ? employeeId[0] : employeeId;
-    const employeeIdInt = parseInt(empIdStr);
+    const { userId, type, fromDate, toDate, reason } = req.body;
+    const userIdStr = Array.isArray(userId) ? userId[0] : userId;
+    const userIdInt = parseInt(userIdStr);
     const file = req.file;
 
-    const employee = await prisma.employee.findUnique({
-      where: { id: employeeIdInt },
+    const user = await prisma.user.findUnique({
+      where: { id: userIdInt },
     });
 
-    if (!employee) {
-      return next(new AppError('Employee not found', 404));
+    if (!user) {
+      return next(new AppError('User not found', 404));
     }
 
     const from = new Date(fromDate);
@@ -38,7 +38,7 @@ export const create = async (
       const bucket = process.env.SUPABASE_BUCKET_PROFILES || 'profiles';
       const extension = file.originalname.split('.').pop();
       const filename = `leave-${Date.now()}.${extension}`;
-      const path = `leaves/${employeeIdInt}/${filename}`;
+      const path = `leaves/${userIdInt}/${filename}`;
 
       const { path: storagePath, error } = await uploadFile(bucket, path, file);
 
@@ -51,7 +51,7 @@ export const create = async (
 
     const leave = await prisma.leaveRequest.create({
       data: {
-        employeeId: employeeIdInt,
+        userId: userIdInt,
         type,
         fromDate: from,
         toDate: to,
@@ -59,7 +59,7 @@ export const create = async (
         attachmentPath,
       },
       include: {
-        employee: {
+        user: {
           select: {
             id: true,
             name: true,
@@ -84,15 +84,15 @@ export const getAll = async (
   try {
     const limit = parseInt(req.query.limit as string) || 10;
     const offset = parseInt(req.query.offset as string) || 0;
-    const employeeId = req.query.employeeId as string;
+    const userId = req.query.userId as string;
     const status = req.query.status as string;
 
     const where: any = {};
 
-    if (req.user!.role === 'USER' && req.user!.employee) {
-      where.employeeId = req.user!.employee.id;
-    } else if (employeeId) {
-      where.employeeId = parseInt(employeeId);
+    if (req.user!.role === 'USER') {
+      where.userId = req.user!.id;
+    } else if (userId) {
+      where.userId = parseInt(userId);
     }
 
     if (status) {
@@ -103,7 +103,7 @@ export const getAll = async (
       prisma.leaveRequest.findMany({
         where,
         include: {
-          employee: {
+          user: {
             select: {
               id: true,
               name: true,
@@ -142,7 +142,7 @@ export const getOne = async (
     const leave = await prisma.leaveRequest.findUnique({
       where: { id: parseInt(idStr) },
       include: {
-        employee: {
+        user: {
           include: {
             department: true,
             designation: true,
@@ -155,7 +155,7 @@ export const getOne = async (
       return next(new AppError(`Leave request with ID ${id} not found`, 404));
     }
 
-    if (req.user!.role === 'USER' && leave.employeeId !== req.user!.employee?.id) {
+    if (req.user!.role === 'USER' && leave.userId !== req.user!.id) {
       return next(new AppError('You can only view your own leave requests', 403));
     }
 
@@ -195,7 +195,7 @@ export const approve = async (
         reviewComments: reviewComments || null,
       },
       include: {
-        employee: {
+        user: {
           select: {
             id: true,
             name: true,
@@ -244,7 +244,7 @@ export const reject = async (
         reviewComments,
       },
       include: {
-        employee: {
+        user: {
           select: {
             id: true,
             name: true,
@@ -258,4 +258,3 @@ export const reject = async (
     next(error);
   }
 };
-

@@ -1,19 +1,22 @@
 class Department {
   final String id;
   final String name;
-  final String? description;
+  final String? type;
+  final String? status;
 
   Department({
     required this.id,
     required this.name,
-    this.description,
+    this.type,
+    this.status,
   });
 
   factory Department.fromJson(Map<String, dynamic> json) {
     return Department(
       id: json['id']?.toString() ?? '',
       name: json['name'] ?? '',
-      description: json['description'],
+      type: json['type'],
+      status: json['status'],
     );
   }
 
@@ -21,7 +24,8 @@ class Department {
     return {
       'id': id,
       'name': name,
-      'description': description,
+      'type': type,
+      'status': status,
     };
   }
 }

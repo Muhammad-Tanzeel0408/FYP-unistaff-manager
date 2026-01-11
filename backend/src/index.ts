@@ -4,7 +4,6 @@ import dotenv from 'dotenv';
 import { errorHandler } from './middleware/errorHandler';
 import { authRoutes } from './routes/auth.routes';
 import { userRoutes } from './routes/user.routes';
-import { employeeRoutes } from './routes/employee.routes';
 import { departmentRoutes } from './routes/department.routes';
 import { designationRoutes } from './routes/designation.routes';
 import { leaveRoutes } from './routes/leave.routes';
@@ -38,7 +37,6 @@ const PORT = process.env.PORT || 3000;
     // Routes (only set up after Supabase is initialized)
     app.use('/api/auth', authRoutes);
     app.use('/api/users', userRoutes);
-    app.use('/api/employees', employeeRoutes);
     app.use('/api/departments', departmentRoutes);
     app.use('/api/designations', designationRoutes);
     app.use('/api/leaves', leaveRoutes);

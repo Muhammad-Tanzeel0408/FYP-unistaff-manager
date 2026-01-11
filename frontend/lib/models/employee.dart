@@ -2,22 +2,34 @@ class Employee {
   final String id;
   final String name;
   final String email;
-  final String? phone;
+  final String? fatherName;
+  final String? gender;
+  final String? mobileNumber;
+  final String? address;
+  final String? domicile;
+  final String? cnic;
   final String? departmentId;
   final String? designationId;
   final String? departmentName;
   final String? designationName;
+  final String? employeeStatus;
   final String role;
 
   Employee({
     required this.id,
     required this.name,
     required this.email,
-    this.phone,
+    this.fatherName,
+    this.gender,
+    this.mobileNumber,
+    this.address,
+    this.domicile,
+    this.cnic,
     this.departmentId,
     this.designationId,
     this.departmentName,
     this.designationName,
+    this.employeeStatus,
     required this.role,
   });
 
@@ -26,11 +38,17 @@ class Employee {
       id: json['id']?.toString() ?? '',
       name: json['name'] ?? '',
       email: json['email'] ?? '',
-      phone: json['phone'],
+      fatherName: json['fatherName'],
+      gender: json['gender'],
+      mobileNumber: json['mobileNumber'],
+      address: json['address'],
+      domicile: json['domicile'],
+      cnic: json['cnic'],
       departmentId: json['departmentId']?.toString(),
       designationId: json['designationId']?.toString(),
-      departmentName: json['departmentName'],
-      designationName: json['designationName'],
+      departmentName: json['department']?['name'],
+      designationName: json['designation']?['name'],
+      employeeStatus: json['employeeStatus'],
       role: json['role'] ?? '',
     );
   }
@@ -40,9 +58,15 @@ class Employee {
       'id': id,
       'name': name,
       'email': email,
-      'phone': phone,
-      'departmentId': departmentId,
-      'designationId': designationId,
+      'fatherName': fatherName,
+      'gender': gender,
+      'mobileNumber': mobileNumber,
+      'address': address,
+      'domicile': domicile,
+      'cnic': cnic,
+      'departmentId': departmentId != null ? int.tryParse(departmentId!) : null,
+      'designationId': designationId != null ? int.tryParse(designationId!) : null,
+      'employeeStatus': employeeStatus,
       'role': role,
     };
   }

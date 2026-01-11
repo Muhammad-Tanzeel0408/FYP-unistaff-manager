@@ -43,9 +43,20 @@ class _OtpScreenState extends State<OtpScreen> {
 
     try {
       final apiService = ApiService();
-      await apiService.verifyOtp(widget.email, _otpController.text.trim());
+      final response = await apiService.verifyOtp(widget.email, _otpController.text.trim());
+      final resetToken = response['resetToken'] as String?;
 
       if (!mounted) return;
+
+      if (resetToken == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Invalid response from server'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -54,7 +65,7 @@ class _OtpScreenState extends State<OtpScreen> {
         ),
       );
 
-      context.push('/reset-password?email=${widget.email}');
+      context.push('/reset-password?resetToken=$resetToken');
     } catch (e) {
       if (!mounted) return;
 

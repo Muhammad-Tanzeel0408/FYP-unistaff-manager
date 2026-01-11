@@ -27,7 +27,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
   Future<void> _loadData() async {
     try {
       final apiService = ApiService();
-      final employees = await apiService.getEmployees();
+      final employees = await apiService.getUsers();
       final departments = await apiService.getDepartments();
       final designations = await apiService.getDesignations();
       setState(() {
@@ -52,10 +52,17 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
   Future<void> _showAddEditDialog({Employee? employee}) async {
     final nameController = TextEditingController(text: employee?.name ?? '');
     final emailController = TextEditingController(text: employee?.email ?? '');
-    final phoneController = TextEditingController(text: employee?.phone ?? '');
+    final fatherNameController = TextEditingController(text: employee?.fatherName ?? '');
+    final mobileController = TextEditingController(text: employee?.mobileNumber ?? '');
+    final addressController = TextEditingController(text: employee?.address ?? '');
+    final domicileController = TextEditingController(text: employee?.domicile ?? '');
+    final cnicController = TextEditingController(text: employee?.cnic ?? '');
+    final passwordController = TextEditingController();
     String? selectedDeptId = employee?.departmentId;
     String? selectedDesigId = employee?.designationId;
-    String selectedRole = employee?.role ?? 'Employee';
+    String? selectedGender = employee?.gender;
+    String? selectedStatus = employee?.employeeStatus ?? 'Active';
+    String selectedRole = employee?.role ?? 'USER';
 
     await showDialog(
       context: context,
@@ -78,13 +85,50 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                 ),
                 const SizedBox(height: 16),
                 CustomTextField(
-                  label: 'Phone',
-                  controller: phoneController,
-                  keyboardType: TextInputType.phone,
+                  label: 'Father Name',
+                  controller: fatherNameController,
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
-                  value: selectedDeptId,
+                  initialValue: selectedGender,
+                  decoration: const InputDecoration(
+                    labelText: 'Gender',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'Male', child: Text('Male')),
+                    DropdownMenuItem(value: 'Female', child: Text('Female')),
+                    DropdownMenuItem(value: 'Other', child: Text('Other')),
+                  ],
+                  onChanged: (value) {
+                    setDialogState(() => selectedGender = value);
+                  },
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'Mobile Number',
+                  controller: mobileController,
+                  keyboardType: TextInputType.phone,
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'Address',
+                  controller: addressController,
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'Domicile',
+                  controller: domicileController,
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'CNIC',
+                  controller: cnicController,
+                  keyboardType: TextInputType.text,
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedDeptId,
                   decoration: const InputDecoration(
                     labelText: 'Department',
                     border: OutlineInputBorder(),
@@ -101,7 +145,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
-                  value: selectedDesigId,
+                  initialValue: selectedDesigId,
                   decoration: const InputDecoration(
                     labelText: 'Designation',
                     border: OutlineInputBorder(),
@@ -118,24 +162,48 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
-                  value: selectedRole,
+                  initialValue: selectedStatus,
+                  decoration: const InputDecoration(
+                    labelText: 'Employee Status',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'Active', child: Text('Active')),
+                    DropdownMenuItem(value: 'Inactive', child: Text('Inactive')),
+                  ],
+                  onChanged: (value) {
+                    setDialogState(() => selectedStatus = value);
+                  },
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedRole,
                   decoration: const InputDecoration(
                     labelText: 'Role',
                     border: OutlineInputBorder(),
                   ),
                   items: const [
-                    DropdownMenuItem(value: 'Employee', child: Text('Employee')),
+                    DropdownMenuItem(value: 'USER', child: Text('User')),
                     DropdownMenuItem(value: 'HR', child: Text('HR')),
                     DropdownMenuItem(value: 'HOD', child: Text('HOD')),
                     DropdownMenuItem(value: 'IC', child: Text('IC')),
                     DropdownMenuItem(value: 'VC', child: Text('VC')),
                     DropdownMenuItem(value: 'Registrar', child: Text('Registrar')),
-                    DropdownMenuItem(value: 'Director Accounts', child: Text('Director Accounts')),
+                    DropdownMenuItem(value: 'DIRECTOR_ACCOUNTS', child: Text('Director Accounts')),
+                    DropdownMenuItem(value: 'ADMIN', child: Text('Admin')),
                   ],
                   onChanged: (value) {
                     setDialogState(() => selectedRole = value!);
                   },
                 ),
+                if (employee == null) ...[
+                  const SizedBox(height: 16),
+                  CustomTextField(
+                    label: 'Password',
+                    controller: passwordController,
+                    obscureText: true,
+                  ),
+                ],
               ],
             ),
           ),
@@ -162,18 +230,37 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                   final data = {
                     'name': nameController.text.trim(),
                     'email': emailController.text.trim(),
-                    'phone': phoneController.text.trim().isEmpty
+                    'fatherName': fatherNameController.text.trim().isEmpty
                         ? null
-                        : phoneController.text.trim(),
-                    'departmentId': selectedDeptId,
-                    'designationId': selectedDesigId,
+                        : fatherNameController.text.trim(),
+                    'gender': selectedGender,
+                    'mobileNumber': mobileController.text.trim().isEmpty
+                        ? null
+                        : mobileController.text.trim(),
+                    'address': addressController.text.trim().isEmpty
+                        ? null
+                        : addressController.text.trim(),
+                    'domicile': domicileController.text.trim().isEmpty
+                        ? null
+                        : domicileController.text.trim(),
+                    'cnic': cnicController.text.trim().isEmpty
+                        ? null
+                        : cnicController.text.trim(),
+                    'departmentId': selectedDeptId != null ? int.tryParse(selectedDeptId!) : null,
+                    'designationId': selectedDesigId != null ? int.tryParse(selectedDesigId!) : null,
+                    'employeeStatus': selectedStatus,
                     'role': selectedRole,
+                    if (employee == null && passwordController.text.isNotEmpty)
+                      'password': passwordController.text,
                   };
 
                   if (employee == null) {
-                    await apiService.createEmployee(data);
+                    await apiService.createUser(data);
                   } else {
-                    await apiService.updateEmployee(employee.id, data);
+                    await apiService.updateUser(
+                      id: employee.id,
+                      data: data,
+                    );
                   }
 
                   if (context.mounted) {
@@ -230,7 +317,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
     if (confirmed == true) {
       try {
         final apiService = ApiService();
-        await apiService.deleteEmployee(employee.id);
+        await apiService.deleteUser(employee.id);
         if (mounted) {
           _loadData();
           ScaffoldMessenger.of(context).showSnackBar(

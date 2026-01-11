@@ -5,9 +5,9 @@ import '../../widgets/custom_text_field.dart';
 import '../../widgets/loading_button.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
-  final String email;
+  final String resetToken;
 
-  const ResetPasswordScreen({super.key, required this.email});
+  const ResetPasswordScreen({super.key, required this.resetToken});
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
@@ -56,7 +56,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     try {
       final apiService = ApiService();
       await apiService.resetPassword(
-        widget.email,
+        widget.resetToken,
         _passwordController.text,
       );
 

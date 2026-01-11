@@ -14,7 +14,7 @@ leaveRoutes.post(
   '/',
   upload.single('file'),
   [
-    body('employeeId').notEmpty().withMessage('Employee ID is required'),
+    body('userId').notEmpty().withMessage('User ID is required'),
     body('type').notEmpty().withMessage('Type is required'),
     body('fromDate').isISO8601().withMessage('Valid fromDate is required'),
     body('toDate').isISO8601().withMessage('Valid toDate is required'),

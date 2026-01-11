@@ -30,7 +30,7 @@ export const getOne = async (
     const department = await prisma.department.findUnique({
       where: { id: parseInt(idStr) },
       include: {
-        employees: {
+        users: {
           select: {
             id: true,
             name: true,
@@ -141,4 +141,3 @@ export const remove = async (
     next(error);
   }
 };
-

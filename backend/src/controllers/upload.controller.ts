@@ -12,22 +12,22 @@ export const uploadProfileImage = async (
 ) => {
   try {
     const file = req.file;
-    const { employeeId } = req.body;
+    const { userId } = req.body;
 
     if (!file) {
       return next(new AppError('No file provided', 400));
     }
 
-    if (!employeeId) {
-      return next(new AppError('employeeId is required', 400));
+    if (!userId) {
+      return next(new AppError('userId is required', 400));
     }
 
-    const employeeIdInt = parseInt(employeeId);
+    const userIdInt = parseInt(userId);
 
     const bucket = process.env.SUPABASE_BUCKET_PROFILES || 'profiles';
     const extension = file.originalname.split('.').pop();
     const filename = `${Date.now()}.${extension}`;
-    const path = `profiles/${employeeIdInt}/${filename}`;
+    const path = `profiles/${userIdInt}/${filename}`;
 
     const { path: storagePath, error } = await uploadFile(bucket, path, file);
 
@@ -35,8 +35,8 @@ export const uploadProfileImage = async (
       return next(new AppError(`Upload failed: ${error.message}`, 400));
     }
 
-    await prisma.employee.update({
-      where: { id: employeeIdInt },
+    await prisma.user.update({
+      where: { id: userIdInt },
       data: { profileImagePath: storagePath },
     });
 
@@ -54,4 +54,3 @@ export const uploadProfileImage = async (
     next(error);
   }
 };
-

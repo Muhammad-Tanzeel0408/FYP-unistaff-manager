@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../services/api_service.dart';
 import '../../models/salary.dart';
+import '../../providers/auth_provider.dart';
 
-class ViewSalaryScreen extends StatefulWidget {
+class ViewSalaryScreen extends ConsumerStatefulWidget {
   const ViewSalaryScreen({super.key});
 
   @override
-  State<ViewSalaryScreen> createState() => _ViewSalaryScreenState();
+  ConsumerState<ViewSalaryScreen> createState() => _ViewSalaryScreenState();
 }
 
-class _ViewSalaryScreenState extends State<ViewSalaryScreen> {
+class _ViewSalaryScreenState extends ConsumerState<ViewSalaryScreen> {
   bool _isLoading = true;
-  List<Salary> _salaries = [];
+  List<SalarySlip> _salaries = [];
 
   @override
   void initState() {
@@ -22,8 +24,11 @@ class _ViewSalaryScreenState extends State<ViewSalaryScreen> {
 
   Future<void> _loadSalaries() async {
     try {
+      final user = ref.read(authProvider).user;
+      if (user == null) return;
+
       final apiService = ApiService();
-      final salaries = await apiService.getSalaries();
+      final salaries = await apiService.getSalarySlips(user.id);
       setState(() {
         _salaries = salaries;
         _isLoading = false;
@@ -41,9 +46,6 @@ class _ViewSalaryScreenState extends State<ViewSalaryScreen> {
     }
   }
 
-  Color _getStatusColor(String status) {
-    return status.toLowerCase() == 'paid' ? Colors.green : Colors.orange;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,14 +69,9 @@ class _ViewSalaryScreenState extends State<ViewSalaryScreen> {
                           vertical: 8,
                         ),
                         child: ExpansionTile(
-                          title: Text('${salary.month} ${salary.year}'),
+                          title: Text('${salary.monthName} ${salary.year}'),
                           subtitle: Text(
                             'Net Salary: ${NumberFormat.currency(symbol: '₹').format(salary.netSalary)}',
-                          ),
-                          trailing: Chip(
-                            label: Text(salary.status.toUpperCase()),
-                            backgroundColor: _getStatusColor(salary.status),
-                            labelStyle: const TextStyle(color: Colors.white),
                           ),
                           children: [
                             Padding(
@@ -85,20 +82,18 @@ class _ViewSalaryScreenState extends State<ViewSalaryScreen> {
                                   _buildInfoRow(
                                     'Basic Salary',
                                     NumberFormat.currency(symbol: '₹')
-                                        .format(salary.basicSalary),
+                                        .format(salary.basic),
                                   ),
-                                  if (salary.allowances != null)
-                                    _buildInfoRow(
-                                      'Allowances',
-                                      NumberFormat.currency(symbol: '₹')
-                                          .format(salary.allowances!),
-                                    ),
-                                  if (salary.deductions != null)
-                                    _buildInfoRow(
-                                      'Deductions',
-                                      NumberFormat.currency(symbol: '₹')
-                                          .format(salary.deductions!),
-                                    ),
+                                  _buildInfoRow(
+                                    'Allowances',
+                                    NumberFormat.currency(symbol: '₹')
+                                        .format(salary.allowances),
+                                  ),
+                                  _buildInfoRow(
+                                    'Deductions',
+                                    NumberFormat.currency(symbol: '₹')
+                                        .format(salary.deductions),
+                                  ),
                                   const Divider(),
                                   _buildInfoRow(
                                     'Net Salary',
@@ -106,11 +101,11 @@ class _ViewSalaryScreenState extends State<ViewSalaryScreen> {
                                         .format(salary.netSalary),
                                     isBold: true,
                                   ),
-                                  if (salary.paidDate != null)
+                                  if (salary.createdAt != null)
                                     _buildInfoRow(
-                                      'Paid Date',
+                                      'Generated Date',
                                       DateFormat('dd MMM yyyy')
-                                          .format(salary.paidDate!),
+                                          .format(salary.createdAt!),
                                     ),
                                 ],
                               ),

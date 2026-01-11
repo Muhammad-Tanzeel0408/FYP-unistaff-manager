@@ -36,7 +36,7 @@ salaryRoutes.put(
 );
 
 salaryRoutes.post(
-  '/salaries/:employeeId/generate-slip',
+  '/salaries/:userId/generate-slip',
   [
     body('month').isInt({ min: 1, max: 12 }).withMessage('Month must be between 1 and 12'),
     body('year').isInt({ min: 2000 }).withMessage('Year must be valid'),
@@ -47,7 +47,7 @@ salaryRoutes.post(
 );
 
 salaryRoutes.get(
-  '/salaries/slips/:employeeId',
+  '/salaries/slips/:userId',
   authorize('USER', 'HR', 'DIRECTOR_ACCOUNTS', 'ADMIN'),
   salaryController.getSlips,
 );

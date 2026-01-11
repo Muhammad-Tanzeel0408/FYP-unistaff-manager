@@ -74,9 +74,9 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
                           vertical: 8,
                         ),
                         child: ExpansionTile(
-                          title: Text(leave.leaveType),
+                          title: Text(leave.type),
                           subtitle: Text(
-                            '${DateFormat('dd MMM yyyy').format(leave.startDate)} - ${DateFormat('dd MMM yyyy').format(leave.endDate)}',
+                            '${DateFormat('dd MMM yyyy').format(leave.fromDate)} - ${DateFormat('dd MMM yyyy').format(leave.toDate)}',
                           ),
                           trailing: Chip(
                             label: Text(leave.status.toUpperCase()),
@@ -91,13 +91,14 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
                                 children: [
                                   _buildInfoRow('Days', '${leave.days} days'),
                                   _buildInfoRow('Reason', leave.reason),
-                                  if (leave.remarks != null)
-                                    _buildInfoRow('Remarks', leave.remarks!),
-                                  _buildInfoRow(
-                                    'Applied on',
-                                    DateFormat('dd MMM yyyy HH:mm')
-                                        .format(leave.createdAt),
-                                  ),
+                                  if (leave.reviewComments != null)
+                                    _buildInfoRow('Review Comments', leave.reviewComments!),
+                                  if (leave.createdAt != null)
+                                    _buildInfoRow(
+                                      'Applied on',
+                                      DateFormat('dd MMM yyyy HH:mm')
+                                          .format(leave.createdAt!),
+                                    ),
                                 ],
                               ),
                             ),

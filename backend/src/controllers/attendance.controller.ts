@@ -11,22 +11,22 @@ export const getAttendance = async (
   next: NextFunction,
 ) => {
   try {
-    const { employeeId } = req.params;
+    const { userId } = req.params;
     const { from, to } = req.query;
 
-    const employee = await prisma.employee.findUnique({
-      where: { id: parseInt(employeeId.toString()) },
+    const user = await prisma.user.findUnique({
+      where: { id: parseInt(userId.toString()) },
     });
 
-    if (!employee) {
-      return next(new AppError('Employee not found', 404));
+    if (!user) {
+      return next(new AppError('User not found', 404));
     }
 
     const attendanceServerUrl = process.env.ATTENDANCE_SERVER_URL;
 
     if (attendanceServerUrl) {
       try {
-        const response = await axios.get(`${attendanceServerUrl}/attendance/${employeeId}`, {
+        const response = await axios.get(`${attendanceServerUrl}/attendance/${userId}`, {
           params: { from, to },
           timeout: 5000,
         });
@@ -38,7 +38,7 @@ export const getAttendance = async (
 
     // Return stub data
     res.json({
-      employeeId,
+      userId,
       from: from || new Date().toISOString().split('T')[0],
       to: to || new Date().toISOString().split('T')[0],
       totalDays: 0,
@@ -52,4 +52,3 @@ export const getAttendance = async (
     next(error);
   }
 };
-

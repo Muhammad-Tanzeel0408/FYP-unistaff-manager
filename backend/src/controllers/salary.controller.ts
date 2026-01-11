@@ -13,11 +13,11 @@ export const getAllSalaryMasters = async (
   next: NextFunction,
 ) => {
   try {
-    const salaryMasters = await prisma.salaryMaster.findMany({
+    const salaryStructures = await prisma.salaryStructure.findMany({
       where: { isActive: true },
       orderBy: { effectiveAt: 'desc' },
     });
-    res.json(salaryMasters);
+    res.json(salaryStructures);
   } catch (error) {
     next(error);
   }
@@ -31,7 +31,7 @@ export const createSalaryMaster = async (
   try {
     const { grade, basic, allowances, deductions, effectiveAt, isActive } = req.body;
 
-    const salaryMaster = await prisma.salaryMaster.create({
+    const salaryStructure = await prisma.salaryStructure.create({
       data: {
         grade,
         basic: parseFloat(basic),
@@ -42,7 +42,7 @@ export const createSalaryMaster = async (
       },
     });
 
-    res.status(201).json(salaryMaster);
+    res.status(201).json(salaryStructure);
   } catch (error) {
     next(error);
   }
@@ -58,12 +58,12 @@ export const updateSalaryMaster = async (
     const idStr = Array.isArray(id) ? id[0] : id;
     const updateData = req.body;
 
-    const salaryMaster = await prisma.salaryMaster.findUnique({
+    const salaryStructure = await prisma.salaryStructure.findUnique({
       where: { id: parseInt(idStr) },
     });
 
-    if (!salaryMaster) {
-      return next(new AppError(`Salary master with ID ${idStr} not found`, 404));
+    if (!salaryStructure) {
+      return next(new AppError(`Salary structure with ID ${idStr} not found`, 404));
     }
 
     const data: any = {};
@@ -74,7 +74,7 @@ export const updateSalaryMaster = async (
     if (updateData.effectiveAt) data.effectiveAt = new Date(updateData.effectiveAt);
     if (updateData.isActive !== undefined) data.isActive = updateData.isActive;
 
-    const updated = await prisma.salaryMaster.update({
+    const updated = await prisma.salaryStructure.update({
       where: { id: parseInt(idStr) },
       data,
     });
@@ -91,26 +91,26 @@ export const generateSlip = async (
   next: NextFunction,
 ) => {
   try {
-    const { employeeId } = req.params;
-    const employeeIdStr = Array.isArray(employeeId) ? employeeId[0] : employeeId;
-    const employeeIdInt = parseInt(employeeIdStr);
+    const { userId } = req.params;
+    const userIdStr = Array.isArray(userId) ? userId[0] : userId;
+    const userIdInt = parseInt(userIdStr);
     const { month, year } = req.body;
 
-    const employee = await prisma.employee.findUnique({
-      where: { id: employeeIdInt },
+    const user = await prisma.user.findUnique({
+      where: { id: userIdInt },
       include: {
         designation: true,
         department: true,
       },
     });
 
-    if (!employee) {
-      return next(new AppError('Employee not found', 404));
+    if (!user) {
+      return next(new AppError('User not found', 404));
     }
 
     const existing = await prisma.salarySlip.findFirst({
       where: {
-        employeeId: employeeIdInt,
+        userId: userIdInt,
         month: parseInt(month),
         year: parseInt(year),
       },
@@ -125,30 +125,30 @@ export const generateSlip = async (
       );
     }
 
-    const salaryMaster = await prisma.salaryMaster.findFirst({
+    const salaryStructure = await prisma.salaryStructure.findFirst({
       where: {
-        grade: employee.designation.scale,
+        grade: user.designation.scale,
         isActive: true,
       },
       orderBy: { effectiveAt: 'desc' },
     });
 
-    if (!salaryMaster) {
+    if (!salaryStructure) {
       return next(
         new AppError(
-          `No active salary master found for grade ${employee.designation.scale}`,
+          `No active salary structure found for grade ${user.designation.scale}`,
           404,
         ),
       );
     }
 
-    const basic = salaryMaster.basic.toNumber();
-    const allowances = salaryMaster.allowances.toNumber();
-    const deductions = salaryMaster.deductions.toNumber();
+    const basic = salaryStructure.basic.toNumber();
+    const allowances = salaryStructure.allowances.toNumber();
+    const deductions = salaryStructure.deductions.toNumber();
     const netPay = basic + allowances - deductions;
 
     // Generate PDF
-    const pdfBuffer = await generatePdf(employee, salaryMaster, month, year, {
+    const pdfBuffer = await generatePdf(user, salaryStructure, month, year, {
       basic: basic,
       allowances: allowances,
       deductions: deductions,
@@ -158,7 +158,7 @@ export const generateSlip = async (
     // Upload to Supabase
     const bucket = process.env.SUPABASE_BUCKET_SLIPS || 'salary-slips';
     const filename = `${year}-${String(month).padStart(2, '0')}.pdf`;
-    const path = `salary-slips/${employeeId}/${filename}`;
+    const path = `salary-slips/${userIdInt}/${filename}`;
 
     const file: Express.Multer.File = {
       fieldname: 'file',
@@ -182,8 +182,8 @@ export const generateSlip = async (
     // Create salary slip record
     const slip = await prisma.salarySlip.create({
       data: {
-        employeeId: employeeIdInt,
-        salaryMasterId: salaryMaster.id,
+        userId: userIdInt,
+        salaryMasterId: salaryStructure.id,
         month: parseInt(month),
         year: parseInt(year),
         basic,
@@ -193,7 +193,7 @@ export const generateSlip = async (
         filePath: storagePath,
       },
       include: {
-        employee: {
+        user: {
           select: {
             id: true,
             name: true,
@@ -214,20 +214,20 @@ export const getSlips = async (
   next: NextFunction,
 ) => {
   try {
-    const { employeeId } = req.params;
-    const employeeIdStr = Array.isArray(employeeId) ? employeeId[0] : employeeId;
-    const employeeIdInt = parseInt(employeeIdStr);
+    const { userId } = req.params;
+    const userIdStr = Array.isArray(userId) ? userId[0] : userId;
+    const userIdInt = parseInt(userIdStr);
 
-    const employee = await prisma.employee.findUnique({
-      where: { id: employeeIdInt },
+    const user = await prisma.user.findUnique({
+      where: { id: userIdInt },
     });
 
-    if (!employee) {
-      return next(new AppError('Employee not found', 404));
+    if (!user) {
+      return next(new AppError('User not found', 404));
     }
 
     const slips = await prisma.salarySlip.findMany({
-      where: { employeeId: employeeIdInt },
+      where: { userId: userIdInt },
       orderBy: [{ year: 'desc' }, { month: 'desc' }],
     });
 
@@ -249,8 +249,8 @@ export const getSlips = async (
 };
 
 async function generatePdf(
-  employee: any,
-  salaryMaster: any,
+  user: any,
+  salaryStructure: any,
   month: number,
   year: number,
   amounts: { basic: number; allowances: number; deductions: number; netPay: number },
@@ -277,10 +277,10 @@ async function generatePdf(
       </head>
       <body>
         <h1>Salary Slip</h1>
-        <p><strong>Employee ID:</strong> ${employee.id}</p>
-        <p><strong>Name:</strong> ${employee.name}</p>
-        <p><strong>Designation:</strong> ${employee.designation.name}</p>
-        <p><strong>Department:</strong> ${employee.department.name}</p>
+        <p><strong>User ID:</strong> ${user.id}</p>
+        <p><strong>Name:</strong> ${user.name}</p>
+        <p><strong>Designation:</strong> ${user.designation.name}</p>
+        <p><strong>Department:</strong> ${user.department.name}</p>
         <p><strong>Month:</strong> ${month}/${year}</p>
         <table>
           <tr>
@@ -315,8 +315,7 @@ async function generatePdf(
     return Buffer.from(pdf);
   } catch (error) {
     console.warn('Puppeteer PDF generation failed, using stub:', error);
-    const stubContent = `Salary Slip\nEmployee: ${employee.name}\nMonth: ${month}/${year}\nNet Pay: ${amounts.netPay.toFixed(2)}`;
+    const stubContent = `Salary Slip\nUser: ${user.name}\nMonth: ${month}/${year}\nNet Pay: ${amounts.netPay.toFixed(2)}`;
     return Buffer.from(stubContent);
   }
 }
-

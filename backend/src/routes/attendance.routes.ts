@@ -7,7 +7,7 @@ export const attendanceRoutes = Router();
 attendanceRoutes.use(authenticate);
 
 attendanceRoutes.get(
-  '/:employeeId',
+  '/:userId',
   authorize('USER', 'HR', 'HOD', 'IC', 'VC', 'REGISTRAR', 'DIRECTOR_ACCOUNTS', 'ADMIN'),
   attendanceController.getAttendance,
 );

@@ -3,12 +3,25 @@ class User {
   final String name;
   final String email;
   final String role;
-
+  final String address;
+  final String fatherName;
+  final String gender;
+  final String mobileNumber;
+  final String cnic;
+  final String domicile;
+  final String? designationName;
   User({
     required this.id,
     required this.name,
     required this.email,
     required this.role,
+    required this.gender,
+    required this.mobileNumber,
+    required this.cnic,
+    required this.domicile,
+    required this.address,
+    required this.fatherName,
+    this.designationName,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -17,6 +30,13 @@ class User {
       name: json['name'] ?? '',
       email: json['email'] ?? '',
       role: json['role'] ?? '',
+      address: json['address'] ?? '',
+      fatherName: json['fatherName'] ?? '',
+      gender: json['gender'] ?? '',
+      mobileNumber: json['mobileNumber'] ?? '',
+      cnic: json['cnic'] ?? '',
+      domicile: json['domicile'] ?? '',
+      designationName: json['designation']?['name'] ?? '',
     );
   }
 
@@ -26,6 +46,13 @@ class User {
       'name': name,
       'email': email,
       'role': role,
+      'address': address,
+      'fatherName': fatherName,
+      'gender': gender,
+      'mobileNumber': mobileNumber,
+      'cnic': cnic,
+      'domicile': domicile,
+      'designationName': designationName,
     };
   }
 }

@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
 import { PrismaClient } from '@prisma/client';
 import { AppError } from './errorHandler';
+import { getSupabaseClient } from '../utils/supabase.util';
 
 const prisma = new PrismaClient();
 
@@ -10,10 +10,6 @@ export interface AuthRequest extends Request {
     id: number;
     email: string;
     role: string;
-    employee?: {
-      id: number;
-      name: string;
-    } | null;
   };
 }
 
@@ -29,47 +25,49 @@ export const authenticate = async (
     }
 
     const token = authHeader.substring(7);
-    const secret = process.env.JWT_ACCESS_TOKEN_SECRET;
-    if (!secret) {
-      throw new AppError('JWT secret not configured', 500);
+    const supabase = getSupabaseClient();
+
+    // Verify token with Supabase
+    const { data: { user: supabaseUser }, error } = await supabase.auth.getUser(token);
+
+    if (error || !supabaseUser) {
+      throw new AppError('Invalid or expired token', 401);
     }
 
-    const decoded = jwt.verify(token, secret);
-    if (!decoded || typeof decoded !== 'object') {
-      throw new AppError('Invalid token payload', 401);
-    }
-    const payload = decoded as jwt.JwtPayload & { sub: number; role: string };
-    if (!payload.sub || !payload.role) {
-      throw new AppError('Invalid token payload', 401);
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { id: payload.sub },
-      include: { employees: true },
+    // Get user from our database
+    const user = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { email: supabaseUser.email! },
+          { supabaseUserId: supabaseUser.id },
+        ],
+      },
     });
 
     if (!user || user.status !== 'Active') {
       throw new AppError('User not found or inactive', 401);
     }
 
+    // Update supabaseUserId if not set
+    if (!user.supabaseUserId) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { supabaseUserId: supabaseUser.id },
+      });
+    }
+
     req.user = {
       id: user.id,
       email: user.email,
       role: user.role,
-      employee: user.employees && user.employees.length > 0
-        ? {
-            id: user.employees[0].id,
-            name: user.employees[0].name,
-          }
-        : null,
     };
 
     next();
   } catch (error) {
-    if (error instanceof jwt.JsonWebTokenError) {
-      return next(new AppError('Invalid token', 401));
+    if (error instanceof AppError) {
+      return next(error);
     }
-    next(error);
+    next(new AppError('Authentication failed', 401));
   }
 };
 
@@ -86,4 +84,3 @@ export const authorize = (...roles: string[]) => {
     next();
   };
 };
-

@@ -42,9 +42,39 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
   }
 
   Future<void> _approveLeave(String leaveId) async {
+    final reviewComments = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        final controller = TextEditingController();
+        return AlertDialog(
+          title: const Text('Approve Leave'),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(
+              labelText: 'Review Comments (optional)',
+              border: OutlineInputBorder(),
+            ),
+            maxLines: 3,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: const Text('Approve'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (reviewComments == null) return;
+
     try {
       final apiService = ApiService();
-      await apiService.approveLeave(leaveId);
+      await apiService.approveLeave(leaveId, reviewComments);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -67,9 +97,48 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
   }
 
   Future<void> _rejectLeave(String leaveId) async {
+    final reviewComments = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        final controller = TextEditingController();
+        return AlertDialog(
+          title: const Text('Reject Leave'),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(
+              labelText: 'Review Comments (required)',
+              border: OutlineInputBorder(),
+            ),
+            maxLines: 3,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              child: const Text('Reject'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (reviewComments == null || reviewComments.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Review comments are required for rejection'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     try {
       final apiService = ApiService();
-      await apiService.rejectLeave(leaveId);
+      await apiService.rejectLeave(leaveId, reviewComments);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -113,8 +182,8 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
                           vertical: 8,
                         ),
                         child: ExpansionTile(
-                          title: Text(leave.employeeName),
-                          subtitle: Text(leave.leaveType),
+                          title: Text(leave.userName ?? 'Unknown User'),
+                          subtitle: Text(leave.type),
                           trailing: Chip(
                             label: const Text('PENDING'),
                             backgroundColor: Colors.orange,
@@ -128,7 +197,7 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
                                 children: [
                                   _buildInfoRow(
                                     'Period',
-                                    '${DateFormat('dd MMM yyyy').format(leave.startDate)} - ${DateFormat('dd MMM yyyy').format(leave.endDate)}',
+                                    '${DateFormat('dd MMM yyyy').format(leave.fromDate)} - ${DateFormat('dd MMM yyyy').format(leave.toDate)}',
                                   ),
                                   _buildInfoRow('Days', '${leave.days} days'),
                                   _buildInfoRow('Reason', leave.reason),

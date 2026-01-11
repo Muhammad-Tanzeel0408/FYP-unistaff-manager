@@ -1,19 +1,22 @@
 class Designation {
   final String id;
   final String name;
-  final String? description;
+  final String? scale;
+  final String? status;
 
   Designation({
     required this.id,
     required this.name,
-    this.description,
+    this.scale,
+    this.status,
   });
 
   factory Designation.fromJson(Map<String, dynamic> json) {
     return Designation(
       id: json['id']?.toString() ?? '',
       name: json['name'] ?? '',
-      description: json['description'],
+      scale: json['scale'],
+      status: json['status'],
     );
   }
 
@@ -21,7 +24,8 @@ class Designation {
     return {
       'id': id,
       'name': name,
-      'description': description,
+      'scale': scale,
+      'status': status,
     };
   }
 }

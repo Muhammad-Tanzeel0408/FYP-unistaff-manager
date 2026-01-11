@@ -5,13 +5,13 @@ class Permissions {
       case 'attendance':
       case 'apply_leave':
       case 'leave_history':
-      case 'view_salary':
       case 'notifications':
         return true; // For all users
       
       case 'leave_requests':
         return ['HR', 'HOD', 'IC', 'VC', 'Registrar'].contains(userRole);
       
+      case 'view_salary':
       case 'manage_employees':
       case 'manage_departments':
       case 'manage_designations':

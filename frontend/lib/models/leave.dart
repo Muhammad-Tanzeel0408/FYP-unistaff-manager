@@ -1,53 +1,55 @@
 class Leave {
   final String id;
-  final String employeeId;
-  final String employeeName;
-  final String leaveType;
-  final DateTime startDate;
-  final DateTime endDate;
-  final int days;
+  final String userId;
+  final String? userName;
+  final String type;
+  final DateTime fromDate;
+  final DateTime toDate;
   final String reason;
   final String status; // pending, approved, rejected
-  final String? remarks;
-  final DateTime createdAt;
+  final String? reviewComments;
+  final DateTime? createdAt;
 
   Leave({
     required this.id,
-    required this.employeeId,
-    required this.employeeName,
-    required this.leaveType,
-    required this.startDate,
-    required this.endDate,
-    required this.days,
+    required this.userId,
+    this.userName,
+    required this.type,
+    required this.fromDate,
+    required this.toDate,
     required this.reason,
     required this.status,
-    this.remarks,
-    required this.createdAt,
+    this.reviewComments,
+    this.createdAt,
   });
 
   factory Leave.fromJson(Map<String, dynamic> json) {
     return Leave(
       id: json['id']?.toString() ?? '',
-      employeeId: json['employeeId']?.toString() ?? '',
-      employeeName: json['employeeName'] ?? '',
-      leaveType: json['leaveType'] ?? '',
-      startDate: DateTime.parse(json['startDate']),
-      endDate: DateTime.parse(json['endDate']),
-      days: json['days'] ?? 0,
+      userId: json['userId']?.toString() ?? json['user']?['id']?.toString() ?? '',
+      userName: json['user']?['name'] ?? json['userName'],
+      type: json['type'] ?? '',
+      fromDate: DateTime.parse(json['fromDate']),
+      toDate: DateTime.parse(json['toDate']),
       reason: json['reason'] ?? '',
       status: json['status'] ?? 'pending',
-      remarks: json['remarks'],
-      createdAt: DateTime.parse(json['createdAt']),
+      reviewComments: json['reviewComments'],
+      createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt']) : null,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'leaveType': leaveType,
-      'startDate': startDate.toIso8601String().split('T')[0],
-      'endDate': endDate.toIso8601String().split('T')[0],
+      'id': id,
+      'type': type,
+      'fromDate': fromDate.toIso8601String(),
+      'toDate': toDate.toIso8601String(),
       'reason': reason,
     };
+  }
+
+  int get days {
+    return toDate.difference(fromDate).inDays + 1;
   }
 }
 

@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../services/api_service.dart';
-import '../../models/leave.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/loading_button.dart';
 
-class ApplyLeaveScreen extends StatefulWidget {
+class ApplyLeaveScreen extends ConsumerStatefulWidget {
   const ApplyLeaveScreen({super.key});
 
   @override
-  State<ApplyLeaveScreen> createState() => _ApplyLeaveScreenState();
+  ConsumerState<ApplyLeaveScreen> createState() => _ApplyLeaveScreenState();
 }
 
-class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
+class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
   final _formKey = GlobalKey<FormState>();
   final _reasonController = TextEditingController();
   DateTime? _startDate;
@@ -89,21 +90,17 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final apiService = ApiService();
-      final leave = Leave(
-        id: '',
-        employeeId: '',
-        employeeName: '',
-        leaveType: _leaveType,
-        startDate: _startDate!,
-        endDate: _endDate!,
-        days: _calculateDays(),
-        reason: _reasonController.text.trim(),
-        status: 'pending',
-        createdAt: DateTime.now(),
-      );
+      final user = ref.read(authProvider).user;
+      if (user == null) return;
 
-      await apiService.createLeave(leave.toJson());
+      final apiService = ApiService();
+      await apiService.createLeave({
+        'userId': int.parse(user.id),
+        'type': _leaveType,
+        'fromDate': _startDate!.toIso8601String(),
+        'toDate': _endDate!.toIso8601String(),
+        'reason': _reasonController.text.trim(),
+      });
 
       if (!mounted) return;
 

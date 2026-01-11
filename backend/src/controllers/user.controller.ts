@@ -1,10 +1,12 @@
-import { Response, NextFunction } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { AppError } from '../middleware/errorHandler';
+import { getSupabaseClient, uploadFile } from '../utils/supabase.util';
 
 const prisma = new PrismaClient();
 
+// Self-service: Get own profile
 export const getMe = async (
   req: AuthRequest,
   res: Response,
@@ -14,12 +16,9 @@ export const getMe = async (
     const user = await prisma.user.findUnique({
       where: { id: req.user!.id },
       include: {
-        employees: {
-          include: {
-            department: true,
-            designation: true,
-          },
-        },
+        department: true,
+        designation: true,
+        designationHistory: true,
       },
     });
 
@@ -33,64 +32,143 @@ export const getMe = async (
   }
 };
 
-export const updateProfile = async (
+// Unified update function: handles both /me (self-service) and /:id (admin)
+export const update = async (
   req: AuthRequest,
   res: Response,
   next: NextFunction,
 ) => {
   try {
-    const { name, fatherName, mobileNumber, address, email } = req.body;
-    const userId = req.user!.id;
+    const { id } = req.params;
+    // If id is undefined, it means the route was /me (self-service)
+    // If id exists, it means the route was /:id (admin operation)
+    const isSelfUpdate = id === undefined;
+    const targetUserId = isSelfUpdate 
+      ? req.user!.id 
+      : parseInt(Array.isArray(id) ? id[0] : id);
+    const updateData = req.body;
+    const file = (req as any).file; // File from multer
+
+    // For self-update, users can only update limited fields
+    // For admin update, all fields can be updated
+    const isAdminUpdate = !isSelfUpdate;
 
     const user = await prisma.user.findUnique({
-      where: { id: userId },
-      include: { employees: true },
+      where: { id: targetUserId },
+      include: { designation: true },
     });
 
     if (!user) {
-      return next(new AppError('User not found', 404));
+      return next(new AppError(`User with ID ${targetUserId} not found`, 404));
     }
 
-    const updateData: any = {};
-    if (email) updateData.email = email;
+    // For self-update, ensure user can only update their own profile
+    if (isSelfUpdate && req.user!.id !== targetUserId) {
+      return next(new AppError('You can only update your own profile', 403));
+    }
 
-    if (user.employees && user.employees.length > 0) {
-      const employee = user.employees[0];
-      const employeeUpdate: any = {};
-      if (name) employeeUpdate.name = name;
-      if (fatherName) employeeUpdate.fatherName = fatherName;
-      if (mobileNumber) employeeUpdate.mobileNumber = mobileNumber;
-      if (address) employeeUpdate.address = address;
+    // Handle profile image upload
+    let profileImagePath: string | undefined;
+    if (file) {
+      const bucket = process.env.SUPABASE_BUCKET_PROFILES || 'profiles';
+      const extension = file.originalname.split('.').pop();
+      const filename = `${Date.now()}.${extension}`;
+      const path = `profiles/${targetUserId}/${filename}`;
 
-      await prisma.$transaction([
-        ...(Object.keys(updateData).length > 0
-          ? [prisma.user.update({ where: { id: userId }, data: updateData })]
-          : []),
-        ...(Object.keys(employeeUpdate).length > 0
-          ? [
-              prisma.employee.update({
-                where: { id: employee.id },
-                data: employeeUpdate,
-              }),
-            ]
-          : []),
-      ]);
-    } else if (Object.keys(updateData).length > 0) {
-      await prisma.user.update({
-        where: { id: userId },
-        data: updateData,
+      const { path: storagePath, error: uploadError } = await uploadFile(bucket, path, file);
+
+      if (uploadError) {
+        return next(new AppError(`Profile image upload failed: ${uploadError.message}`, 400));
+      }
+
+      profileImagePath = storagePath;
+    }
+
+    await prisma.$transaction(async (tx: PrismaClient) => {
+      const data: any = {};
+
+      // Profile image
+      if (profileImagePath) {
+        data.profileImagePath = profileImagePath;
+      }
+
+      // Fields allowed for self-update
+      if (updateData.name) data.name = updateData.name;
+      if (updateData.fatherName) data.fatherName = updateData.fatherName;
+      if (updateData.mobileNumber) data.mobileNumber = updateData.mobileNumber;
+      if (updateData.address) data.address = updateData.address;
+      if (updateData.email) data.email = updateData.email;
+
+      // Admin-only fields
+      if (isAdminUpdate) {
+        if (updateData.gender) data.gender = updateData.gender;
+        if (updateData.domicile) data.domicile = updateData.domicile;
+        if (updateData.cnic) data.cnic = updateData.cnic;
+        if (updateData.dateOfBirth) data.dateOfBirth = new Date(updateData.dateOfBirth);
+        if (updateData.dateOfJoining) data.dateOfJoining = new Date(updateData.dateOfJoining);
+        if (updateData.dateOfLeaving) data.dateOfLeaving = new Date(updateData.dateOfLeaving);
+        if (updateData.retirementDate) data.retirementDate = new Date(updateData.retirementDate);
+        if (updateData.qualification) data.qualification = updateData.qualification;
+        if (updateData.researchPaper) data.researchPaper = updateData.researchPaper;
+        if (updateData.experience) data.experience = updateData.experience;
+        if (updateData.employeeStatus) data.employeeStatus = updateData.employeeStatus;
+        if (updateData.status) data.status = updateData.status;
+        if (updateData.role) data.role = updateData.role;
+
+        if (updateData.departmentId) {
+          const department = await tx.department.findUnique({
+            where: { id: parseInt(updateData.departmentId) },
+          });
+          if (!department) {
+            throw new AppError('Department not found', 404);
+          }
+          data.departmentId = parseInt(updateData.departmentId);
+        }
+
+        if (updateData.designationId) {
+          const newDesignation = await tx.designation.findUnique({
+            where: { id: parseInt(updateData.designationId) },
+          });
+          if (!newDesignation) {
+            throw new AppError('Designation not found', 404);
+          }
+
+          await tx.designationHistory.updateMany({
+            where: {
+              userId: targetUserId,
+              isCurrent: true,
+            },
+            data: {
+              isCurrent: false,
+            },
+          });
+
+          await tx.designationHistory.create({
+            data: {
+              userId: targetUserId,
+              designationId: parseInt(updateData.designationId),
+              scale: newDesignation.scale,
+              promotionDate: new Date(),
+              isCurrent: true,
+            },
+          });
+
+          data.designationId = parseInt(updateData.designationId);
+        }
+      }
+
+      await tx.user.update({
+        where: { id: targetUserId },
+        data,
       });
-    }
+    });
 
     const updatedUser = await prisma.user.findUnique({
-      where: { id: userId },
+      where: { id: targetUserId },
       include: {
-        employees: {
-          include: {
-            department: true,
-            designation: true,
-          },
-        },
+        department: true,
+        designation: true,
+        designationHistory: true,
       },
     });
 
@@ -100,3 +178,254 @@ export const updateProfile = async (
   }
 };
 
+// Admin operations: Get all users (with pagination and filters)
+export const getAll = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const limit = parseInt(req.query.limit as string) || 10;
+    const offset = parseInt(req.query.offset as string) || 0;
+    const q = req.query.q as string;
+    const departmentId = req.query.departmentId as string;
+    const designationId = req.query.designationId as string;
+
+    const where: any = {};
+
+    if (q) {
+      where.OR = [
+        { name: { contains: q, mode: 'insensitive' } },
+        { cnic: { contains: q, mode: 'insensitive' } },
+      ];
+      // If q is a number, also search by id
+      const qNum = parseInt(q);
+      if (!isNaN(qNum)) {
+        where.OR.push({ id: qNum });
+      }
+    }
+
+    if (departmentId) {
+      where.departmentId = parseInt(departmentId);
+    }
+
+    if (designationId) {
+      where.designationId = parseInt(designationId);
+    }
+
+    const [users, total] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        include: {
+          department: true,
+          designation: true,
+        },
+        take: limit,
+        skip: offset,
+        orderBy: { id: 'asc' },
+      }),
+      prisma.user.count({ where }),
+    ]);
+
+    res.json({
+      data: users,
+      total,
+      limit,
+      offset,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Admin operations: Get user by ID
+export const getOne = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const { id } = req.params;
+    const idStr = Array.isArray(id) ? id[0] : id;
+
+    const user = await prisma.user.findUnique({
+      where: { id: parseInt(idStr) },
+      include: {
+        department: true,
+        designation: true,
+        designationHistory: {
+          include: {
+            designation: true,
+          },
+          orderBy: { promotionDate: 'desc' },
+        },
+      },
+    });
+
+    if (!user) {
+      return next(new AppError(`User with ID ${idStr} not found`, 404));
+    }
+
+    res.json(user);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Admin operations: Create user
+export const create = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const {
+      name,
+      fatherName,
+      gender,
+      designationId,
+      departmentId,
+      domicile,
+      cnic,
+      dateOfBirth,
+      dateOfJoining,
+      dateOfLeaving,
+      retirementDate,
+      qualification,
+      researchPaper,
+      experience,
+      mobileNumber,
+      address,
+      employeeStatus,
+      status,
+      role,
+      email,
+      password,
+    } = req.body;
+
+    const [department, designation] = await Promise.all([
+      prisma.department.findUnique({
+        where: { id: parseInt(departmentId) },
+      }),
+      prisma.designation.findUnique({
+        where: { id: parseInt(designationId) },
+      }),
+    ]);
+
+    if (!department) {
+      return next(new AppError('Department not found', 404));
+    }
+
+    if (!designation) {
+      return next(new AppError('Designation not found', 404));
+    }
+
+    if (!email || !password) {
+      return next(new AppError('Email and password are required', 400));
+    }
+
+    // Create user in Supabase Auth first
+    const supabase = getSupabaseClient();
+    const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true, // Auto-confirm email
+      user_metadata: {
+        role,
+        name,
+      },
+    });
+
+    if (authError || !authData.user) {
+      return next(new AppError(`Failed to create user in Supabase: ${authError?.message || 'Unknown error'}`, 400));
+    }
+
+    const result = await prisma.$transaction(async (tx: PrismaClient) => {
+      const user = await tx.user.create({
+        data: {
+          email,
+          supabaseUserId: authData.user.id,
+          role,
+          status: status || 'Active',
+          designationId: parseInt(designationId),
+          departmentId: parseInt(departmentId),
+          name,
+          fatherName,
+          gender,
+          domicile,
+          cnic,
+          dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
+          dateOfJoining: dateOfJoining ? new Date(dateOfJoining) : null,
+          dateOfLeaving: dateOfLeaving ? new Date(dateOfLeaving) : null,
+          retirementDate: retirementDate ? new Date(retirementDate) : null,
+          qualification,
+          researchPaper,
+          experience,
+          mobileNumber,
+          address,
+          employeeStatus,
+        },
+      });
+
+      await tx.designationHistory.create({
+        data: {
+          userId: user.id,
+          designationId: parseInt(designationId),
+          scale: designation.scale,
+          promotionDate: user.dateOfJoining || new Date(),
+          isCurrent: true,
+        },
+      });
+
+      return user;
+    });
+
+    const user = await prisma.user.findUnique({
+      where: { id: result.id },
+      include: {
+        department: true,
+        designation: true,
+        designationHistory: true,
+      },
+    });
+
+    res.status(201).json(user);
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+// Admin operations: Delete user
+export const remove = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const { id } = req.params;
+    const idStr = Array.isArray(id) ? id[0] : id;
+
+    const user = await prisma.user.findUnique({
+      where: { id: parseInt(idStr) },
+    });
+
+    if (!user) {
+      return next(new AppError(`User with ID ${idStr} not found`, 404));
+    }
+
+    // Delete from Supabase Auth if supabaseUserId exists
+    if (user.supabaseUserId) {
+      const supabase = getSupabaseClient();
+      await supabase.auth.admin.deleteUser(user.supabaseUserId);
+    }
+
+    await prisma.user.delete({
+      where: { id: parseInt(idStr) },
+    });
+
+    res.json({ message: 'User deleted successfully' });
+  } catch (error) {
+    next(error);
+  }
+};

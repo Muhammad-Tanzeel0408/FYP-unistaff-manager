@@ -1,10 +1,20 @@
 import { PrismaClient } from '@prisma/client';
-import * as bcrypt from 'bcrypt';
+import { initializeSupabase, getSupabaseClient } from '../src/utils/supabase.util';
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('Seeding database...');
+
+  // Initialize Supabase
+  try {
+    await initializeSupabase();
+  } catch (error) {
+    console.error('Failed to initialize Supabase. Make sure SUPABASE_URL and SUPABASE_SERVICE_KEY are set.');
+    throw error;
+  }
+
+  const supabase = getSupabaseClient();
 
   // Create Departments
   const dept1 = await prisma.department.upsert({
@@ -82,12 +92,12 @@ async function main() {
 
   console.log('Created designations');
 
-  // Create Salary Masters
-  const existingSalary1 = await prisma.salaryMaster.findFirst({
+  // Create Salary Structures
+  const existingSalary1 = await prisma.salaryStructure.findFirst({
     where: { grade: 'BPS-21', isActive: true },
   });
   if (!existingSalary1) {
-    await prisma.salaryMaster.create({
+    await prisma.salaryStructure.create({
       data: {
         grade: 'BPS-21',
         basic: 150000,
@@ -99,11 +109,11 @@ async function main() {
     });
   }
 
-  const existingSalary2 = await prisma.salaryMaster.findFirst({
+  const existingSalary2 = await prisma.salaryStructure.findFirst({
     where: { grade: 'BPS-18', isActive: true },
   });
   if (!existingSalary2) {
-    await prisma.salaryMaster.create({
+    await prisma.salaryStructure.create({
       data: {
         grade: 'BPS-18',
         basic: 100000,
@@ -115,94 +125,168 @@ async function main() {
     });
   }
 
-  console.log('Created salary masters');
+  console.log('Created salary structures');
 
-  // Hash passwords
-  const defaultPassword = await bcrypt.hash('password123', 10);
+  const defaultPassword = 'password123';
 
-  // Create HR User
-  await prisma.user.upsert({
-    where: { email: 'hr@example.com' },
-    update: {},
-    create: {
-      email: 'hr@example.com',
+  // Create HR User in Supabase Auth and Prisma
+  const hrEmail = 'hr@example.com';
+  let hrSupabaseUser;
+  
+  // Check if user exists in Supabase
+  const { data: existingUsers } = await supabase.auth.admin.listUsers();
+  hrSupabaseUser = existingUsers?.users.find(u => u.email === hrEmail);
+
+  if (!hrSupabaseUser) {
+    const { data: authData, error } = await supabase.auth.admin.createUser({
+      email: hrEmail,
       password: defaultPassword,
+      email_confirm: true,
+      user_metadata: { role: 'HR' },
+    });
+    if (error) {
+      console.error('Error creating HR user in Supabase:', error);
+    } else {
+      hrSupabaseUser = authData.user;
+    }
+  }
+
+  const hrUser = await prisma.user.upsert({
+    where: { email: hrEmail },
+    update: {
+      supabaseUserId: hrSupabaseUser?.id,
+    },
+    create: {
+      email: hrEmail,
+      password: null,
+      supabaseUserId: hrSupabaseUser?.id,
       role: 'HR',
       status: 'Active',
       isFirstLogin: false,
+      designationId: desig3.id,
+      departmentId: dept2.id,
+      name: 'HR Manager',
+      fatherName: 'HR Father',
+      gender: 'Male',
+      domicile: 'Karachi',
+      cnic: '12345-1234567-2',
+      mobileNumber: '03001234568',
+      address: 'HR Department',
+      employeeStatus: 'Active',
     },
   });
 
   // Create Director Accounts User
-  await prisma.user.upsert({
-    where: { email: 'director@example.com' },
-    update: {},
-    create: {
-      email: 'director@example.com',
+  const directorEmail = 'director@example.com';
+  let directorSupabaseUser;
+  
+  const directorExisting = existingUsers?.users.find(u => u.email === directorEmail);
+  if (!directorExisting) {
+    const { data: authData, error } = await supabase.auth.admin.createUser({
+      email: directorEmail,
       password: defaultPassword,
+      email_confirm: true,
+      user_metadata: { role: 'DIRECTOR_ACCOUNTS' },
+    });
+    if (error) {
+      console.error('Error creating Director user in Supabase:', error);
+    } else {
+      directorSupabaseUser = authData.user;
+    }
+  } else {
+    directorSupabaseUser = directorExisting;
+  }
+
+  const directorUser = await prisma.user.upsert({
+    where: { email: directorEmail },
+    update: {
+      supabaseUserId: directorSupabaseUser?.id,
+    },
+    create: {
+      email: directorEmail,
+      password: null,
+      supabaseUserId: directorSupabaseUser?.id,
       role: 'DIRECTOR_ACCOUNTS',
       status: 'Active',
       isFirstLogin: false,
+      designationId: desig4.id,
+      departmentId: dept3.id,
+      name: 'Director Accounts',
+      fatherName: 'Director Father',
+      gender: 'Male',
+      domicile: 'Karachi',
+      cnic: '12345-1234567-3',
+      mobileNumber: '03001234569',
+      address: 'Accounts Department',
+      employeeStatus: 'Active',
     },
   });
 
-  // Create User for Employee first
-  const userEmployee = await prisma.user.upsert({
-    where: { email: 'user@example.com' },
-    update: {},
-    create: {
-      email: 'user@example.com',
+  // Create User for Employee
+  const userEmail = 'user@example.com';
+  let userSupabaseUser;
+  
+  const userExisting = existingUsers?.users.find(u => u.email === userEmail);
+  if (!userExisting) {
+    const { data: authData, error } = await supabase.auth.admin.createUser({
+      email: userEmail,
       password: defaultPassword,
+      email_confirm: true,
+      user_metadata: { role: 'USER' },
+    });
+    if (error) {
+      console.error('Error creating User in Supabase:', error);
+    } else {
+      userSupabaseUser = authData.user;
+    }
+  } else {
+    userSupabaseUser = userExisting;
+  }
+
+  const userEmployee = await prisma.user.upsert({
+    where: { email: userEmail },
+    update: {
+      supabaseUserId: userSupabaseUser?.id,
+    },
+    create: {
+      email: userEmail,
+      password: null,
+      supabaseUserId: userSupabaseUser?.id,
       role: 'USER',
       status: 'Active',
       isFirstLogin: false,
+      designationId: desig2.id,
+      departmentId: dept1.id,
+      name: 'John Doe',
+      fatherName: 'Jane Doe',
+      gender: 'Male',
+      domicile: 'Karachi',
+      cnic: '12345-1234567-1',
+      dateOfBirth: new Date('1990-01-15'),
+      dateOfJoining: new Date('2020-01-01'),
+      mobileNumber: '03001234567',
+      address: '123 Main Street, Karachi',
+      employeeStatus: 'Active',
     },
   });
 
-  // Create Employee with User (check if employee already exists for this user)
-  let employee = await prisma.employee.findFirst({
-    where: { userId: userEmployee.id },
-  });
-
-  if (!employee) {
-    employee = await prisma.employee.create({
-      data: {
-        name: 'John Doe',
-        fatherName: 'Jane Doe',
-        gender: 'Male',
-        designationId: desig2.id,
-        departmentId: dept1.id,
-        userId: userEmployee.id,
-        domicile: 'Karachi',
-        cnic: '12345-1234567-1',
-        dateOfBirth: new Date('1990-01-15'),
-        dateOfJoining: new Date('2020-01-01'),
-        mobileNumber: '03001234567',
-        address: '123 Main Street, Karachi',
-        employeeStatus: 'Active',
-        status: 'Active',
-        role: 'USER',
-      },
-    });
-  }
-
-  // Create Designation History for Employee
+  // Create Designation History for User Employee
   const existingHistory = await prisma.designationHistory.findFirst({
-    where: { employeeId: employee.id, isCurrent: true },
+    where: { userId: userEmployee.id, isCurrent: true },
   });
   if (!existingHistory) {
     await prisma.designationHistory.create({
       data: {
-        employeeId: employee.id,
-        designationId: employee.designationId,
+        userId: userEmployee.id,
+        designationId: desig2.id,
         scale: desig2.scale,
-        promotionDate: employee.dateOfJoining || new Date(),
+        promotionDate: userEmployee.dateOfJoining || new Date(),
         isCurrent: true,
       },
     });
   }
 
-  console.log('Created users and employees');
+  console.log('Created users');
   console.log('Seeding completed!');
   console.log('\nSample accounts:');
   console.log('HR: hr@example.com / password123');

@@ -34,7 +34,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       state = AuthState.loading();
       final response = await _apiService.login(email, password);
       
-      final token = response['token'] as String;
+      final token = response['accessToken'] as String;
       final user = User.fromJson(response['user'] as Map<String, dynamic>);
       
       await _storageService.saveToken(token);

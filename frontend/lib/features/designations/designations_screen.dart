@@ -44,12 +44,14 @@ class _DesignationsScreenState extends State<DesignationsScreen> {
   Future<void> _showAddEditDialog({Designation? designation}) async {
     final nameController =
         TextEditingController(text: designation?.name ?? '');
-    final descController =
-        TextEditingController(text: designation?.description ?? '');
+    final scaleController =
+        TextEditingController(text: designation?.scale ?? '');
+    String? selectedStatus = designation?.status ?? 'Active';
 
     await showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
         title: Text(designation == null ? 'Add Designation' : 'Edit Designation'),
         content: SingleChildScrollView(
           child: Column(
@@ -61,8 +63,23 @@ class _DesignationsScreenState extends State<DesignationsScreen> {
               ),
               const SizedBox(height: 16),
               CustomTextField(
-                label: 'Description',
-                controller: descController,
+                label: 'Scale (e.g., BPS-21)',
+                controller: scaleController,
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                value: selectedStatus,
+                decoration: const InputDecoration(
+                  labelText: 'Status',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'Active', child: Text('Active')),
+                  DropdownMenuItem(value: 'Inactive', child: Text('Inactive')),
+                ],
+                onChanged: (value) {
+                  setDialogState(() => selectedStatus = value);
+                },
               ),
             ],
           ),
@@ -85,13 +102,14 @@ class _DesignationsScreenState extends State<DesignationsScreen> {
               }
 
               try {
-                final apiService = ApiService();
-                final data = {
-                  'name': nameController.text.trim(),
-                  'description': descController.text.trim().isEmpty
-                      ? null
-                      : descController.text.trim(),
-                };
+                  final apiService = ApiService();
+                  final data = {
+                    'name': nameController.text.trim(),
+                    'scale': scaleController.text.trim().isEmpty
+                        ? null
+                        : scaleController.text.trim(),
+                    'status': selectedStatus,
+                  };
 
                 if (designation == null) {
                   await apiService.createDesignation(data);
@@ -125,6 +143,7 @@ class _DesignationsScreenState extends State<DesignationsScreen> {
             child: const Text('Save'),
           ),
         ],
+        ),
       ),
     );
   }
@@ -198,9 +217,6 @@ class _DesignationsScreenState extends State<DesignationsScreen> {
                           ),
                           child: ListTile(
                             title: Text(designation.name),
-                            subtitle: designation.description != null
-                                ? Text(designation.description!)
-                                : null,
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [

@@ -30,7 +30,7 @@ export const getOne = async (
     const designation = await prisma.designation.findUnique({
       where: { id: parseInt(idStr) },
       include: {
-        employees: {
+        users: {
           select: {
             id: true,
             name: true,
@@ -39,7 +39,7 @@ export const getOne = async (
         },
         history: {
           include: {
-            employee: {
+            user: {
               select: {
                 id: true,
                 name: true,
@@ -142,6 +142,7 @@ export const remove = async (
   try {
     const { id } = req.params;
     const idStr = Array.isArray(id) ? id[0] : id;
+
     const designation = await prisma.designation.findUnique({
       where: { id: parseInt(idStr) },
     });
@@ -159,4 +160,3 @@ export const remove = async (
     next(error);
   }
 };
-

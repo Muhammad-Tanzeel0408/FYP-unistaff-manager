@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../services/api_service.dart';
-import '../../models/salary.dart';
-import '../../models/employee.dart';
+import '../../models/salary_master.dart';
 import '../../widgets/custom_text_field.dart';
 
 class ManageSalariesScreen extends StatefulWidget {
@@ -14,8 +13,7 @@ class ManageSalariesScreen extends StatefulWidget {
 
 class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
   bool _isLoading = true;
-  List<Salary> _salaries = [];
-  List<Employee> _employees = [];
+  List<SalaryMaster> _salaries = [];
 
   @override
   void initState() {
@@ -26,11 +24,9 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
   Future<void> _loadData() async {
     try {
       final apiService = ApiService();
-      final salaries = await apiService.getSalaries();
-      final employees = await apiService.getEmployees();
+      final salaries = await apiService.getSalaryMasters();
       setState(() {
         _salaries = salaries;
-        _employees = employees;
         _isLoading = false;
       });
     } catch (e) {
@@ -46,109 +42,77 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
     }
   }
 
-  Future<void> _showAddEditDialog({Salary? salary}) async {
-    final basicSalaryController = TextEditingController(
-        text: salary?.basicSalary.toString() ?? '');
+  Future<void> _showAddEditDialog({SalaryMaster? salary}) async {
+    final gradeController = TextEditingController(text: salary?.grade ?? '');
+    final basicController = TextEditingController(
+        text: salary?.basic.toString() ?? '');
     final allowancesController =
-        TextEditingController(text: salary?.allowances?.toString() ?? '');
+        TextEditingController(text: salary?.allowances.toString() ?? '');
     final deductionsController =
-        TextEditingController(text: salary?.deductions?.toString() ?? '');
-    String? selectedEmployeeId = salary?.employeeId;
-    String selectedMonth = salary?.month ?? DateTime.now().month.toString();
-    int selectedYear = salary?.year ?? DateTime.now().year;
-
-    final months = [
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December'
-    ];
+        TextEditingController(text: salary?.deductions.toString() ?? '');
+    DateTime selectedDate = salary?.effectiveAt ?? DateTime.now();
+    bool isActive = salary?.isActive ?? true;
 
     await showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(salary == null ? 'Add Salary' : 'Edit Salary'),
+          title: Text(salary == null ? 'Add Salary Master' : 'Edit Salary Master'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                DropdownButtonFormField<String>(
-                  value: selectedEmployeeId,
-                  decoration: const InputDecoration(
-                    labelText: 'Employee',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: _employees.map((emp) {
-                    return DropdownMenuItem(
-                      value: emp.id,
-                      child: Text(emp.name),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    setDialogState(() => selectedEmployeeId = value);
-                  },
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  value: selectedMonth,
-                  decoration: const InputDecoration(
-                    labelText: 'Month',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: months.asMap().entries.map((entry) {
-                    return DropdownMenuItem(
-                      value: (entry.key + 1).toString(),
-                      child: Text(entry.value),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    setDialogState(() => selectedMonth = value!);
-                  },
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<int>(
-                  value: selectedYear,
-                  decoration: const InputDecoration(
-                    labelText: 'Year',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: List.generate(5, (index) {
-                    final year = DateTime.now().year - 2 + index;
-                    return DropdownMenuItem(
-                      value: year,
-                      child: Text(year.toString()),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    setDialogState(() => selectedYear = value!);
-                  },
+                CustomTextField(
+                  label: 'Grade (e.g., BPS-21)',
+                  controller: gradeController,
                 ),
                 const SizedBox(height: 16),
                 CustomTextField(
-                  label: 'Basic Salary',
-                  controller: basicSalaryController,
+                  label: 'Basic',
+                  controller: basicController,
                   keyboardType: TextInputType.number,
                 ),
                 const SizedBox(height: 16),
                 CustomTextField(
-                  label: 'Allowances (optional)',
+                  label: 'Allowances',
                   controller: allowancesController,
                   keyboardType: TextInputType.number,
                 ),
                 const SizedBox(height: 16),
                 CustomTextField(
-                  label: 'Deductions (optional)',
+                  label: 'Deductions',
                   controller: deductionsController,
                   keyboardType: TextInputType.number,
+                ),
+                const SizedBox(height: 16),
+                InkWell(
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: selectedDate,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2030),
+                    );
+                    if (picked != null) {
+                      setDialogState(() => selectedDate = picked);
+                    }
+                  },
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Effective Date',
+                      border: OutlineInputBorder(),
+                      suffixIcon: Icon(Icons.calendar_today),
+                    ),
+                    child: Text(DateFormat('dd MMM yyyy').format(selectedDate)),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                CheckboxListTile(
+                  title: const Text('Active'),
+                  value: isActive,
+                  onChanged: (value) {
+                    setDialogState(() => isActive = value ?? true);
+                  },
                 ),
               ],
             ),
@@ -160,11 +124,11 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
             ),
             ElevatedButton(
               onPressed: () async {
-                if (selectedEmployeeId == null ||
-                    basicSalaryController.text.isEmpty) {
+                if (gradeController.text.isEmpty ||
+                    basicController.text.isEmpty) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Employee and basic salary are required'),
+                      content: Text('Grade and basic are required'),
                       backgroundColor: Colors.red,
                     ),
                   );
@@ -173,15 +137,11 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
 
                 try {
                   final apiService = ApiService();
-                  final basicSalary = double.tryParse(basicSalaryController.text);
-                  final allowances = allowancesController.text.isEmpty
-                      ? null
-                      : double.tryParse(allowancesController.text);
-                  final deductions = deductionsController.text.isEmpty
-                      ? null
-                      : double.tryParse(deductionsController.text);
+                  final basic = double.tryParse(basicController.text);
+                  final allowances = double.tryParse(allowancesController.text) ?? 0.0;
+                  final deductions = double.tryParse(deductionsController.text) ?? 0.0;
 
-                  if (basicSalary == null) {
+                  if (basic == null) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('Invalid basic salary'),
@@ -192,31 +152,31 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
                   }
 
                   final data = {
-                    'employeeId': selectedEmployeeId,
-                    'basicSalary': basicSalary,
+                    'grade': gradeController.text.trim(),
+                    'basic': basic,
                     'allowances': allowances,
                     'deductions': deductions,
-                    'month': months[int.parse(selectedMonth) - 1],
-                    'year': selectedYear,
+                    'effectiveAt': selectedDate.toIso8601String(),
+                    'isActive': isActive,
                   };
 
                   if (salary == null) {
-                    await apiService.createSalary(data);
+                    await apiService.createSalaryMaster(data);
                   } else {
-                    await apiService.updateSalary(salary.id, data);
+                    await apiService.updateSalaryMaster(salary.id, data);
                   }
 
                   if (context.mounted) {
                     Navigator.pop(context);
                     _loadData();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(salary == null
-                            ? 'Salary added successfully'
-                            : 'Salary updated successfully'),
-                        backgroundColor: Colors.green,
-                      ),
-                    );
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(salary == null
+                          ? 'Salary master added successfully'
+                          : 'Salary master updated successfully'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
                   }
                 } catch (e) {
                   if (context.mounted) {
@@ -237,13 +197,13 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
     );
   }
 
-  Future<void> _deleteSalary(Salary salary) async {
+  Future<void> _deleteSalary(SalaryMaster salary) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Salary'),
+        title: const Text('Delete Salary Master'),
         content: Text(
-            'Are you sure you want to delete salary for ${salary.employeeName}?'),
+            'Are you sure you want to delete salary master for ${salary.grade}?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -258,30 +218,31 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
       ),
     );
 
-    if (confirmed == true) {
-      try {
-        final apiService = ApiService();
-        await apiService.deleteSalary(salary.id);
-        if (mounted) {
-          _loadData();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Salary deleted successfully'),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error: ${e.toString()}'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      }
-    }
+    // Note: Delete endpoint not in API reference, so we'll skip it
+    // if (confirmed == true) {
+    //   try {
+    //     final apiService = ApiService();
+    //     await apiService.deleteSalary(salary.id);
+    //     if (mounted) {
+    //       _loadData();
+    //       ScaffoldMessenger.of(context).showSnackBar(
+    //         const SnackBar(
+    //           content: Text('Salary master deleted successfully'),
+    //           backgroundColor: Colors.green,
+    //         ),
+    //       );
+    //     }
+    //   } catch (e) {
+    //     if (mounted) {
+    //       ScaffoldMessenger.of(context).showSnackBar(
+    //         SnackBar(
+    //           content: Text('Error: ${e.toString()}'),
+    //           backgroundColor: Colors.red,
+    //         ),
+    //       );
+    //     }
+    //   }
+    // }
   }
 
   @override
@@ -306,17 +267,17 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
                             vertical: 8,
                           ),
                           child: ListTile(
-                            title: Text(salary.employeeName),
+                            title: Text(salary.grade),
                             subtitle: Text(
-                                '${salary.month} ${salary.year} - ${NumberFormat.currency(symbol: '₹').format(salary.netSalary)}'),
+                                'Basic: ${NumberFormat.currency(symbol: '₹').format(salary.basic)} | Net: ${NumberFormat.currency(symbol: '₹').format(salary.basic + salary.allowances - salary.deductions)}'),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Chip(
-                                  label: Text(salary.status.toUpperCase()),
-                                  backgroundColor: salary.status == 'paid'
+                                  label: Text(salary.isActive ? 'ACTIVE' : 'INACTIVE'),
+                                  backgroundColor: salary.isActive
                                       ? Colors.green
-                                      : Colors.orange,
+                                      : Colors.grey,
                                   labelStyle:
                                       const TextStyle(color: Colors.white),
                                 ),
@@ -324,11 +285,6 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
                                   icon: const Icon(Icons.edit),
                                   onPressed: () =>
                                       _showAddEditDialog(salary: salary),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.delete),
-                                  color: Colors.red,
-                                  onPressed: () => _deleteSalary(salary),
                                 ),
                               ],
                             ),

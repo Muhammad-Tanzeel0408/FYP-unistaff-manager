@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend/models/user.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
 
@@ -23,7 +24,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _loadProfile() async {
     try {
       final apiService = ApiService();
-      final profile = await apiService.getProfile();
+      final User profile = await apiService.getProfile();
       setState(() {
         _profileData = profile;
         _isLoading = false;
@@ -74,11 +75,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      _buildInfoRow('Name', user?.name ?? _profileData?.name ?? 'N/A'),
+                      _buildInfoRow('Name', _profileData?.name ?? user?.name ?? 'N/A'),
                       const Divider(),
-                      _buildInfoRow('Email', user?.email ?? _profileData?.email ?? 'N/A'),
+                      _buildInfoRow('Email', _profileData?.email ?? user?.email ?? 'N/A'),
                       const Divider(),
-                      _buildInfoRow('Role', user?.role ?? _profileData?.role ?? 'N/A'),
+                      _buildInfoRow('Role', _profileData?.role ?? user?.role ?? 'N/A'),
+                      const Divider(),
+                      _buildInfoRow('Address', _profileData?.address ?? user?.address ?? 'N/A'),
+                      const Divider(),
+                      _buildInfoRow('Father Name', _profileData?.fatherName ?? user?.fatherName ?? 'N/A'),
+                      const Divider(),
+                      _buildInfoRow('Gender', _profileData?.gender ?? user?.gender ?? 'N/A'),
+                      const Divider(),
+                      _buildInfoRow('Mobile Number', _profileData?.mobileNumber ?? user?.mobileNumber ?? 'N/A'),
+                      const Divider(),
+                      _buildInfoRow('CNIC', _profileData?.cnic ?? user?.cnic ?? 'N/A'),
+                      const Divider(),
+                      _buildInfoRow('Domicile', _profileData?.domicile ?? user?.domicile ?? 'N/A'),
+                      const Divider(),
+                      _buildInfoRow('Designation', _profileData?.designationName ?? user?.designationName ?? 'N/A'),
                     ],
                   ),
                 ),

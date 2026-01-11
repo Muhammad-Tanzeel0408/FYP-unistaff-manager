@@ -1,13 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import { PrismaClient } from '@prisma/client';
-import * as bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
 import { AppError } from '../middleware/errorHandler';
-import { generateAccessToken, generateRefreshToken } from '../utils/jwt.util';
-import { sendOtpEmail } from '../utils/email.util';
+import { getSupabaseClient, getSupabaseAuthClient } from '../utils/supabase.util';
 
 const prisma = new PrismaClient();
-const refreshTokens = new Map<string, { userId: number; expiresAt: Date }>();
 
 export const login = async (
   req: Request,
@@ -17,38 +13,50 @@ export const login = async (
   try {
     const { email, password } = req.body;
 
+    const supabase = getSupabaseClient();
+
+    // Sign in with Supabase Auth
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (authError || !authData.user) {
+      return next(new AppError('Invalid credentials', 401));
+    }
+
+    // Get user from our database
     const user = await prisma.user.findUnique({
       where: { email },
-      include: { employees: true },
+      include: {
+        department: true,
+        designation: true,
+      },
     });
 
     if (!user || user.status !== 'Active') {
-      return next(new AppError('Invalid credentials', 401));
+      return next(new AppError('User not found or inactive', 401));
     }
 
-    const isPasswordValid = await bcrypt.compare(password, user.password);
-    if (!isPasswordValid) {
-      return next(new AppError('Invalid credentials', 401));
+    // Update supabaseUserId if not set
+    if (!user.supabaseUserId) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { supabaseUserId: authData.user.id },
+      });
     }
-
-    const tokens = {
-      accessToken: generateAccessToken({ sub: user.id, role: user.role }),
-      refreshToken: generateRefreshToken({ sub: user.id, role: user.role }),
-    };
-
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 30);
-    refreshTokens.set(tokens.refreshToken, { userId: user.id, expiresAt });
 
     res.json({
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
+      accessToken: authData.session?.access_token,
+      refreshToken: authData.session?.refresh_token,
+      expiresIn: authData.session?.expires_in,
       user: {
         id: user.id,
         email: user.email,
         role: user.role,
-        employeeId: user.employees && user.employees.length > 0 ? user.employees[0].id : null,
-        employee: user.employees && user.employees.length > 0 ? user.employees[0] : null,
+        name: user.name,
+        department: user.department,
+        designation: user.designation,
       },
     });
   } catch (error) {
@@ -64,50 +72,27 @@ export const refresh = async (
   try {
     const { refreshToken } = req.body;
 
-    const secret = process.env.JWT_REFRESH_TOKEN_SECRET;
-    if (!secret) {
-      return next(new AppError('JWT secret not configured', 500));
+    if (!refreshToken) {
+      return next(new AppError('Refresh token is required', 400));
     }
 
-    const decoded = jwt.verify(refreshToken, secret);
-    if (typeof decoded === 'string' || !decoded || typeof decoded !== 'object') {
-      return next(new AppError('Invalid refresh token', 401));
-    }
-    const payload = decoded as jwt.JwtPayload & { sub: number; role: string };
-    if (!payload.sub || !payload.role || typeof payload.sub !== 'number') {
-      return next(new AppError('Invalid refresh token', 401));
-    }
+    const supabase = getSupabaseClient();
 
-    const storedToken = refreshTokens.get(refreshToken);
-
-    if (!storedToken || storedToken.expiresAt < new Date()) {
-      return next(new AppError('Invalid refresh token', 401));
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { id: payload.sub },
+    // Refresh session with Supabase
+    const { data, error } = await supabase.auth.refreshSession({
+      refresh_token: refreshToken,
     });
 
-    if (!user || user.status !== 'Active') {
-      return next(new AppError('User not found or inactive', 401));
+    if (error || !data.session) {
+      return next(new AppError('Invalid or expired refresh token', 401));
     }
 
-    refreshTokens.delete(refreshToken);
-
-    const tokens = {
-      accessToken: generateAccessToken({ sub: user.id, role: user.role }),
-      refreshToken: generateRefreshToken({ sub: user.id, role: user.role }),
-    };
-
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 30);
-    refreshTokens.set(tokens.refreshToken, { userId: user.id, expiresAt });
-
-    res.json(tokens);
+    res.json({
+      accessToken: data.session.access_token,
+      refreshToken: data.session.refresh_token,
+      expiresIn: data.session.expires_in,
+    });
   } catch (error) {
-    if (error instanceof jwt.JsonWebTokenError) {
-      return next(new AppError('Invalid refresh token', 401));
-    }
     next(error);
   }
 };
@@ -119,7 +104,12 @@ export const logout = async (
 ) => {
   try {
     const { refreshToken } = req.body;
-    refreshTokens.delete(refreshToken);
+
+    if (refreshToken) {
+      const supabase = getSupabaseClient();
+      await supabase.auth.signOut();
+    }
+
     res.json({ message: 'Logged out successfully' });
   } catch (error) {
     next(error);
@@ -139,24 +129,23 @@ export const forgotPassword = async (
     });
 
     if (!user) {
-      return res.json({ message: 'An OTP has been sent to the provided email address' });
+      // Don't reveal if user exists
+      return res.json({ message: 'If the email exists, a password reset link has been sent' });
     }
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = new Date();
-    expiresAt.setMinutes(expiresAt.getMinutes() + 10);
+    const supabase = getSupabaseClient();
 
-    await prisma.otpCode.create({
-      data: {
-        email,
-        otp,
-        expiresAt,
-      },
+    // Send password reset email via Supabase
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${process.env.APP_BASE_URL || 'http://localhost:3000'}/reset-password`,
     });
 
-    await sendOtpEmail(email, otp);
+    if (error) {
+      console.error('Password reset error:', error);
+      // Don't reveal the error to prevent email enumeration
+    }
 
-    res.json({ message: 'If the email exists, an OTP has been sent' });
+    res.json({ message: 'If the email exists, a password reset link has been sent' });
   } catch (error) {
     next(error);
   }
@@ -170,6 +159,8 @@ export const verifyOtp = async (
   try {
     const { email, otp } = req.body;
 
+    // For OTP verification, we'll use our existing OTP system
+    // but return a Supabase-compatible response
     const otpCode = await prisma.otpCode.findFirst({
       where: {
         email,
@@ -189,18 +180,12 @@ export const verifyOtp = async (
       data: { used: true },
     });
 
-    const secret = process.env.JWT_ACCESS_TOKEN_SECRET;
-    if (!secret) {
-      return next(new AppError('JWT secret not configured', 500));
-    }
-
-    const resetToken = jwt.sign(
-      { email, type: 'reset' },
-      secret,
-      { expiresIn: '15m' },
-    );
-
-    res.json({ resetToken });
+    // Generate a temporary token for password reset
+    // In Supabase, we use the password reset flow instead
+    res.json({ 
+      message: 'OTP verified successfully. Please use the forgot password flow to reset your password.',
+      email 
+    });
   } catch (error) {
     next(error);
   }
@@ -212,47 +197,37 @@ export const resetPassword = async (
   next: NextFunction,
 ) => {
   try {
-    const { resetToken, newPassword } = req.body;
+    const { accessToken, newPassword } = req.body;
 
-    const secret = process.env.JWT_ACCESS_TOKEN_SECRET;
-    if (!secret) {
-      return next(new AppError('JWT secret not configured', 500));
+    if (!accessToken || !newPassword) {
+      return next(new AppError('Access token and new password are required', 400));
     }
 
-    const decoded = jwt.verify(resetToken, secret);
-    if (typeof decoded === 'string' || !decoded || typeof decoded !== 'object') {
-      return next(new AppError('Invalid or expired reset token', 400));
-    }
-    const payload = decoded as jwt.JwtPayload & { email: string; type: string };
-    if (!payload.email || !payload.type) {
-      return next(new AppError('Invalid or expired reset token', 400));
+    const supabase = getSupabaseAuthClient(accessToken);
+
+    // Update password using Supabase Auth
+    const { data, error } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+
+    if (error || !data.user) {
+      return next(new AppError('Failed to reset password. Token may be invalid or expired.', 400));
     }
 
-    if (payload.type !== 'reset') {
-      return next(new AppError('Invalid reset token', 400));
-    }
-
+    // Update isFirstLogin flag in our database
     const user = await prisma.user.findUnique({
-      where: { email: payload.email },
+      where: { email: data.user.email! },
     });
 
-    if (!user) {
-      return next(new AppError('User not found', 404));
+    if (user) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { isFirstLogin: false },
+      });
     }
-
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { password: hashedPassword, isFirstLogin: false },
-    });
 
     res.json({ message: 'Password reset successfully' });
   } catch (error) {
-    if (error instanceof jwt.JsonWebTokenError) {
-      return next(new AppError('Invalid or expired reset token', 400));
-    }
     next(error);
   }
 };
-

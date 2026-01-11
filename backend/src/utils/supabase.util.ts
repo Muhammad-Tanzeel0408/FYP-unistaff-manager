@@ -2,7 +2,11 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 let supabaseClient: SupabaseClient | null = null;
 
-
+/**
+ * Initializes the Supabase client and verifies the connection to Supabase Storage.
+ * This function should be called once at application startup.
+ * @throws Error if Supabase URL or Service Key are not provided, or if the connection fails.
+ */
 export const initializeSupabase = async (): Promise<void> => {
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
@@ -13,14 +17,19 @@ export const initializeSupabase = async (): Promise<void> => {
     );
   }
 
-  supabaseClient = createClient(supabaseUrl, supabaseKey);
+  supabaseClient = createClient(supabaseUrl, supabaseKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  });
 
   try {
+    // Verify connection by checking if we can access storage
     const { error } = await supabaseClient.storage.listBuckets();
     if (error) {
       throw new Error(`Supabase connection failed: ${error.message}`);
     }
-    console.log('✓ Supabase Storage connection verified');
   } catch (error: any) {
     throw new Error(
       `Failed to verify Supabase connection: ${error.message || error}`,
@@ -39,6 +48,27 @@ export const getSupabaseClient = (): SupabaseClient => {
     );
   }
   return supabaseClient;
+};
+
+/**
+ * Get a Supabase client for a specific user (for auth operations)
+ */
+export const getSupabaseAuthClient = (accessToken?: string): SupabaseClient => {
+  const supabase = getSupabaseClient();
+  if (accessToken) {
+    return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_KEY!, {
+      global: {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+    });
+  }
+  return supabase;
 };
 
 export const uploadFile = async (
@@ -78,4 +108,3 @@ export const deleteFile = async (
   const { error } = await supabase.storage.from(bucket).remove([path]);
   return { error };
 };
-

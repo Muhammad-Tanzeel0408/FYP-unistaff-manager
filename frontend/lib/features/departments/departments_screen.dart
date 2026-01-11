@@ -44,12 +44,13 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
   Future<void> _showAddEditDialog({Department? department}) async {
     final nameController =
         TextEditingController(text: department?.name ?? '');
-    final descController =
-        TextEditingController(text: department?.description ?? '');
+    String? selectedType = department?.type ?? 'Academic';
+    String? selectedStatus = department?.status ?? 'Active';
 
     await showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
         title: Text(department == null ? 'Add Department' : 'Edit Department'),
         content: SingleChildScrollView(
           child: Column(
@@ -60,9 +61,34 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                 controller: nameController,
               ),
               const SizedBox(height: 16),
-              CustomTextField(
-                label: 'Description',
-                controller: descController,
+              DropdownButtonFormField<String>(
+                initialValue: selectedType,
+                decoration: const InputDecoration(
+                  labelText: 'Type',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'Academic', child: Text('Academic')),
+                  DropdownMenuItem(value: 'Administrative', child: Text('Administrative')),
+                ],
+                onChanged: (value) {
+                  setDialogState(() => selectedType = value);
+                },
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                initialValue: selectedStatus,
+                decoration: const InputDecoration(
+                  labelText: 'Status',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'Active', child: Text('Active')),
+                  DropdownMenuItem(value: 'Inactive', child: Text('Inactive')),
+                ],
+                onChanged: (value) {
+                  setDialogState(() => selectedStatus = value);
+                },
               ),
             ],
           ),
@@ -85,13 +111,12 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
               }
 
               try {
-                final apiService = ApiService();
-                final data = {
-                  'name': nameController.text.trim(),
-                  'description': descController.text.trim().isEmpty
-                      ? null
-                      : descController.text.trim(),
-                };
+                  final apiService = ApiService();
+                  final data = {
+                    'name': nameController.text.trim(),
+                    'type': selectedType,
+                    'status': selectedStatus,
+                  };
 
                 if (department == null) {
                   await apiService.createDepartment(data);
@@ -125,6 +150,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
             child: const Text('Save'),
           ),
         ],
+        ),
       ),
     );
   }
@@ -198,9 +224,6 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                           ),
                           child: ListTile(
                             title: Text(department.name),
-                            subtitle: department.description != null
-                                ? Text(department.description!)
-                                : null,
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
