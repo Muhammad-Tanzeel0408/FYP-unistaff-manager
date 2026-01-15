@@ -62,7 +62,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
     String? selectedDesigId = employee?.designationId;
     String? selectedGender = employee?.gender;
     String? selectedStatus = employee?.employeeStatus ?? 'Active';
-    String selectedRole = employee?.role ?? 'USER';
+    String selectedRole = employee?.role ?? 'Teacher';
 
     await showDialog(
       context: context,
@@ -183,14 +183,12 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                     border: OutlineInputBorder(),
                   ),
                   items: const [
-                    DropdownMenuItem(value: 'USER', child: Text('User')),
+                    DropdownMenuItem(value: 'Teacher', child: Text('Teacher')),
                     DropdownMenuItem(value: 'HR', child: Text('HR')),
                     DropdownMenuItem(value: 'HOD', child: Text('HOD')),
                     DropdownMenuItem(value: 'IC', child: Text('IC')),
                     DropdownMenuItem(value: 'VC', child: Text('VC')),
                     DropdownMenuItem(value: 'Registrar', child: Text('Registrar')),
-                    DropdownMenuItem(value: 'DIRECTOR_ACCOUNTS', child: Text('Director Accounts')),
-                    DropdownMenuItem(value: 'ADMIN', child: Text('Admin')),
                   ],
                   onChanged: (value) {
                     setDialogState(() => selectedRole = value!);

@@ -2,6 +2,14 @@
 
 ### Authentication
 
+**Password Reset Flow (OTP-based):**
+1. User requests password reset via `POST /api/auth/forgot` with email
+2. System generates 6-digit OTP and sends via email (expires in 10 minutes)
+3. User enters OTP in Flutter app → `POST /api/auth/verify-otp`
+4. System validates OTP and returns a reset token (expires in 15 minutes)
+5. User enters new password in Flutter app → `POST /api/auth/reset`
+6. System updates password in Supabase
+
 - `POST /api/auth/login` - Login with email and password
 ```json
 {
@@ -21,7 +29,7 @@
     "refreshToken": "0"
 }
 ```
-- `POST /api/auth/forgot` - Request password reset OTP
+- `POST /api/auth/forgot` - Request password reset OTP (sends email)
 ```json
 {
     "email": "user@app.com"
@@ -30,15 +38,24 @@
 - `POST /api/auth/verify-otp` - Verify OTP and get reset token
 ```json
 {
-    "email": "me@app.com",
+    "email": "user@app.com",
     "otp": "123456"
+}
+```
+Response:
+```json
+{
+    "message": "OTP verified successfully",
+    "resetToken": "abc123...",
+    "email": "user@app.com"
 }
 ```
 - `POST /api/auth/reset` - Reset password with reset token
 ```json
 {
-    "resetToken": "0",
-    "newPassword": "123456"
+    "resetToken": "abc123...",
+    "email": "user@app.com",
+    "newPassword": "newpassword123"
 }
 ```
 
@@ -136,6 +153,16 @@ Form Data (multipart/form-data):
 
 ### Leaves
 
+**Leave Approval Flow:**
+The system implements a role-based approval workflow:
+- **Teacher**: HOD → IC → VC → HR
+- **Administrative Staff**: HOD → Registrar → IC → VC → HR
+- **HOD/Registrar**: IC → VC → HR
+- **IC/VC**: HR
+- **HR**: Auto-approved (no approval needed)
+
+When a leave is approved by one role, it automatically moves to the next approver in the chain. If rejected at any stage, the applicant is notified and the flow stops.
+
 - `POST /api/leaves` - Create leave request (with optional file attachment)
 ```json
 {
@@ -146,15 +173,21 @@ Form Data (multipart/form-data):
     "reason": "Medical emergency"
 }
 ```
-- `GET /api/leaves` - List leave requests (filtered by user role)
+- `GET /api/leaves` - List leave requests
+  - Query params:
+    - `userId`: Filter by user ID
+    - `status`: Filter by status (Pending, Approved, Rejected)
+    - `pendingForMe=true`: Show only leaves pending for current user's role approval
+    - `limit`: Number of records (default: 10)
+    - `offset`: Pagination offset (default: 0)
 - `GET /api/leaves/:id` - Get leave request details
-- `PUT /api/leaves/:id/approve` - Approve leave request
+- `PUT /api/leaves/:id/approve` - Approve leave request (only if currentApprover matches user's role)
 ```json
 {
     "reviewComments": "Approved"
 }
 ```
-- `PUT /api/leaves/:id/reject` - Reject leave request
+- `PUT /api/leaves/:id/reject` - Reject leave request (only if currentApprover matches user's role)
 ```json
 {
     "reviewComments": "Reason for rejection"

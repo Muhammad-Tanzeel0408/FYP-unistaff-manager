@@ -28,6 +28,15 @@ model Designation {
   history   DesignationHistory[]
 }
 
+enum Roles {
+  HR
+  HOD
+  Teacher
+  IC
+  VC
+  Registrar
+}
+
 model User {
   id               Int      @id @default(autoincrement())
   email            String   @unique
@@ -90,6 +99,7 @@ model LeaveRequest {
   appliedAt      DateTime @default(now())
   reviewedBy     Int?
   reviewComments String?
+  currentApprover String? // Role of the person who needs to approve next
 
   user           User     @relation(fields: [userId], references: [id])
 }

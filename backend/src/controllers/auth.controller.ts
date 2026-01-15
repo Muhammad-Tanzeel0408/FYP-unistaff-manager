@@ -1,7 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { AppError } from '../middleware/errorHandler';
-import { getSupabaseClient, getSupabaseAuthClient } from '../utils/supabase.util';
+import { getSupabaseClient } from '../utils/supabase.util';
+import { sendOtpEmail } from '../utils/email.util';
+import * as crypto from 'crypto';
 
 const prisma = new PrismaClient();
 
@@ -129,23 +131,34 @@ export const forgotPassword = async (
     });
 
     if (!user) {
-      // Don't reveal if user exists
-      return res.json({ message: 'If the email exists, a password reset link has been sent' });
+      return res.json({ message: 'Failed with code 45874' });
     }
 
-    const supabase = getSupabaseClient();
+    // Generate 6-digit OTP
+    const otp = crypto.randomInt(100000, 999999).toString();
+    
+    // Store OTP in database with 10 minute expiration
+    const expiresAt = new Date();
+    expiresAt.setMinutes(expiresAt.getMinutes() + 10);
 
-    // Send password reset email via Supabase
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${process.env.APP_BASE_URL || 'http://localhost:3000'}/reset-password`,
+    await prisma.otpCode.create({
+      data: {
+        email,
+        otp,
+        expiresAt,
+        used: false,
+      },
     });
 
-    if (error) {
-      console.error('Password reset error:', error);
+    // Send OTP via email
+    try {
+      await sendOtpEmail(email, otp);
+    } catch (error) {
+      console.error('Failed to send OTP email:', error);
       // Don't reveal the error to prevent email enumeration
     }
 
-    res.json({ message: 'If the email exists, a password reset link has been sent' });
+    res.json({ message: 'An otp has been sent to the provided email' });
   } catch (error) {
     next(error);
   }
@@ -159,8 +172,7 @@ export const verifyOtp = async (
   try {
     const { email, otp } = req.body;
 
-    // For OTP verification, we'll use our existing OTP system
-    // but return a Supabase-compatible response
+    // Find valid OTP
     const otpCode = await prisma.otpCode.findFirst({
       where: {
         email,
@@ -175,15 +187,30 @@ export const verifyOtp = async (
       return next(new AppError('Invalid or expired OTP', 400));
     }
 
+    // Mark OTP as used
     await prisma.otpCode.update({
       where: { id: otpCode.id },
       data: { used: true },
     });
 
-    // Generate a temporary token for password reset
-    // In Supabase, we use the password reset flow instead
+    // Generate a temporary reset token (valid for 15 minutes)
+    const resetToken = crypto.randomBytes(32).toString('hex');
+    const resetTokenExpiry = new Date();
+    resetTokenExpiry.setMinutes(resetTokenExpiry.getMinutes() + 15);
+
+    // Store reset token in OTP table (reusing the same record)
+    await prisma.otpCode.update({
+      where: { id: otpCode.id },
+      data: {
+        otp: resetToken, // Store reset token in otp field
+        expiresAt: resetTokenExpiry,
+        used: false, // Allow it to be used once for password reset
+      },
+    });
+
     res.json({ 
-      message: 'OTP verified successfully. Please use the forgot password flow to reset your password.',
+      message: 'OTP verified successfully',
+      resetToken,
       email 
     });
   } catch (error) {
@@ -197,34 +224,64 @@ export const resetPassword = async (
   next: NextFunction,
 ) => {
   try {
-    const { accessToken, newPassword } = req.body;
+    const { resetToken, newPassword, email } = req.body;
 
-    if (!accessToken || !newPassword) {
-      return next(new AppError('Access token and new password are required', 400));
+    if (!resetToken || !newPassword || !email) {
+      return next(new AppError('Reset token, email, and new password are required', 400));
     }
 
-    const supabase = getSupabaseAuthClient(accessToken);
+    if (newPassword.length < 6) {
+      return next(new AppError('Password must be at least 6 characters', 400));
+    }
 
-    // Update password using Supabase Auth
-    const { data, error } = await supabase.auth.updateUser({
-      password: newPassword,
+    // Verify reset token
+    const tokenRecord = await prisma.otpCode.findFirst({
+      where: {
+        email,
+        otp: resetToken, // Reset token is stored in otp field
+        used: false,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'desc' },
     });
 
-    if (error || !data.user) {
-      return next(new AppError('Failed to reset password. Token may be invalid or expired.', 400));
+    if (!tokenRecord) {
+      return next(new AppError('Invalid or expired reset token', 401));
+    }
+
+    // Mark token as used
+    await prisma.otpCode.update({
+      where: { id: tokenRecord.id },
+      data: { used: true },
+    });
+
+    // Get user from database
+    const user = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (!user || !user.supabaseUserId) {
+      return next(new AppError('User not found', 404));
+    }
+
+    // Update password in Supabase using admin API
+    const supabase = getSupabaseClient();
+    
+    const { data, error } = await supabase.auth.admin.updateUserById(
+      user.supabaseUserId,
+      { password: newPassword }
+    );
+
+    if (error) {
+      console.error('Supabase password update error:', error);
+      return next(new AppError('Failed to reset password', 500));
     }
 
     // Update isFirstLogin flag in our database
-    const user = await prisma.user.findUnique({
-      where: { email: data.user.email! },
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { isFirstLogin: false },
     });
-
-    if (user) {
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { isFirstLogin: false },
-      });
-    }
 
     res.json({ message: 'Password reset successfully' });
   } catch (error) {

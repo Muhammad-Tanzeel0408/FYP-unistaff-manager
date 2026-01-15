@@ -7,7 +7,7 @@ export interface TokenPayload {
 
 export const generateAccessToken = (payload: TokenPayload): string => {
   const secret = process.env.JWT_ACCESS_TOKEN_SECRET;
-  const expiresIn = process.env.JWT_ACCESS_EXPIRES || '15m';
+  const expiresIn = process.env.JWT_ACCESS_TOKEN_EXPIRES || '15m';
 
   if (!secret) {
     throw new Error('JWT_ACCESS_TOKEN_SECRET not configured');

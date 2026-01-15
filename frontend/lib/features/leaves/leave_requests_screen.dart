@@ -23,9 +23,9 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
   Future<void> _loadLeaves() async {
     try {
       final apiService = ApiService();
-      final leaves = await apiService.getLeaves();
-      setState(() {
-        _leaves = leaves.where((l) => l.status == 'pending').toList();
+        final leaves = await apiService.getLeaveRequests();
+        setState(() {
+        _leaves = leaves.toList();
         _isLoading = false;
       });
     } catch (e) {
@@ -118,7 +118,10 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(context, controller.text),
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
               child: const Text('Reject'),
             ),
           ],
@@ -210,6 +213,7 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
                                               _approveLeave(leave.id),
                                           style: ElevatedButton.styleFrom(
                                             backgroundColor: Colors.green,
+                                            foregroundColor: Colors.white,
                                           ),
                                           child: const Text('Approve'),
                                         ),
@@ -221,6 +225,7 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
                                               _rejectLeave(leave.id),
                                           style: ElevatedButton.styleFrom(
                                             backgroundColor: Colors.red,
+                                            foregroundColor: Colors.white,
                                           ),
                                           child: const Text('Reject'),
                                         ),

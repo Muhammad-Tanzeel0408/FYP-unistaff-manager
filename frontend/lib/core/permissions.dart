@@ -3,22 +3,22 @@ class Permissions {
     switch (module) {
       case 'profile':
       case 'attendance':
+      case 'notifications':
+      case 'view_salary':
+        return true; // For all users
+      
       case 'apply_leave':
       case 'leave_history':
-      case 'notifications':
-        return true; // For all users
+        return userRole != 'HR'; // All users except HR
       
       case 'leave_requests':
         return ['HR', 'HOD', 'IC', 'VC', 'Registrar'].contains(userRole);
       
-      case 'view_salary':
       case 'manage_employees':
       case 'manage_departments':
       case 'manage_designations':
-        return userRole == 'HR';
-      
       case 'manage_salaries':
-        return userRole == 'Director Accounts';
+        return userRole == 'HR';
       
       default:
         return false;

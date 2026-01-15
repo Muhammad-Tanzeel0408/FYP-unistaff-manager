@@ -17,8 +17,10 @@ A production-ready Node.js + TypeScript backend for University Staff Management 
 
 ## Features
 
-- ✅ JWT-based authentication with refresh tokens
-- ✅ Role-based access control (USER, HR, HOD, IC, VC, REGISTRAR, DIRECTOR_ACCOUNTS, ADMIN)
+- ✅ Supabase Auth integration with JWT tokens
+- ✅ OTP-based password reset via email
+- ✅ Role-based access control (Teacher, HR, HOD, IC, VC, Registrar)
+- ✅ Role-based leave approval workflow
 - ✅ Employee management with designation history tracking
 - ✅ Department and Designation CRUD
 - ✅ Leave request management with file attachments
@@ -26,7 +28,6 @@ A production-ready Node.js + TypeScript backend for University Staff Management 
 - ✅ Profile image uploads to Supabase Storage
 - ✅ Notifications system
 - ✅ Attendance proxy/stub
-- ✅ OTP-based password reset
 
 ## API Endpoints
 
@@ -35,9 +36,11 @@ A production-ready Node.js + TypeScript backend for University Staff Management 
 - `POST /api/auth/login` - Login with email and password
 - `POST /api/auth/refresh` - Refresh access token
 - `POST /api/auth/logout` - Logout (invalidate refresh token)
-- `POST /api/auth/forgot` - Request password reset OTP
+- `POST /api/auth/forgot` - Request password reset OTP (sends email)
 - `POST /api/auth/verify-otp` - Verify OTP and get reset token
 - `POST /api/auth/reset` - Reset password with reset token
+
+See [PASSWORD_RESET_FLOW.md](./PASSWORD_RESET_FLOW.md) for detailed password reset documentation with Flutter examples.
 
 ### Users
 

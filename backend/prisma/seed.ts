@@ -158,7 +158,6 @@ async function main() {
     },
     create: {
       email: hrEmail,
-      password: null,
       supabaseUserId: hrSupabaseUser?.id,
       role: 'HR',
       status: 'Active',
@@ -204,7 +203,6 @@ async function main() {
     },
     create: {
       email: directorEmail,
-      password: null,
       supabaseUserId: directorSupabaseUser?.id,
       role: 'DIRECTOR_ACCOUNTS',
       status: 'Active',
@@ -250,7 +248,6 @@ async function main() {
     },
     create: {
       email: userEmail,
-      password: null,
       supabaseUserId: userSupabaseUser?.id,
       role: 'USER',
       status: 'Active',

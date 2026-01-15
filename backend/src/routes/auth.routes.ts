@@ -49,7 +49,8 @@ authRoutes.post(
 authRoutes.post(
   '/reset',
   [
-    body('accessToken').notEmpty().withMessage('Access token is required'),
+    body('resetToken').notEmpty().withMessage('Reset token is required'),
+    body('email').isEmail().withMessage('Valid email is required'),
     body('newPassword')
       .isLength({ min: 6 })
       .withMessage('newPassword must be at least 6 characters'),

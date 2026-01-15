@@ -166,7 +166,12 @@ class ApiService {
 
   // Leaves
   Future<List<Leave>> getLeaves() async {
-    final response = await _dio.get('/leaves');
+    final response = await _dio.get('/leaves?userId=true');
+    return _extractList(response.data, (json) => Leave.fromJson(json));
+  }
+
+  Future<List<Leave>> getLeaveRequests() async {
+    final response = await _dio.get('/leaves?pendingForMe=true');
     return _extractList(response.data, (json) => Leave.fromJson(json));
   }
 

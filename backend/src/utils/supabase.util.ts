@@ -54,9 +54,15 @@ export const getSupabaseClient = (): SupabaseClient => {
  * Get a Supabase client for a specific user (for auth operations)
  */
 export const getSupabaseAuthClient = (accessToken?: string): SupabaseClient => {
-  const supabase = getSupabaseClient();
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error('Supabase URL and Service Key must be provided');
+  }
+
   if (accessToken) {
-    return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_KEY!, {
+    return createClient(supabaseUrl, supabaseKey, {
       global: {
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -68,7 +74,7 @@ export const getSupabaseAuthClient = (accessToken?: string): SupabaseClient => {
       },
     });
   }
-  return supabase;
+  return getSupabaseClient();
 };
 
 export const uploadFile = async (

@@ -10,7 +10,6 @@ notificationRoutes.use(authenticate);
 
 notificationRoutes.get(
   '/',
-  authorize('USER', 'HR', 'HOD', 'IC', 'VC', 'REGISTRAR', 'DIRECTOR_ACCOUNTS', 'ADMIN'),
   notificationController.getAll,
 );
 

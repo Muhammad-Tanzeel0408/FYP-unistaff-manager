@@ -21,7 +21,7 @@ leaveRoutes.post(
     body('reason').notEmpty().withMessage('Reason is required'),
   ],
   validateRequest,
-  authorize('USER', 'HR', 'ADMIN'),
+  authorize('Teacher', 'HOD', 'IC', 'VC', 'Registrar'),
   leaveController.create,
 );
 
@@ -32,13 +32,13 @@ leaveRoutes.get(
     query('offset').optional().isInt({ min: 0 }),
   ],
   validateRequest,
-  authorize('USER', 'HR', 'HOD', 'IC', 'VC', 'REGISTRAR', 'DIRECTOR_ACCOUNTS', 'ADMIN'),
+  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'REGISTRAR'),
   leaveController.getAll,
 );
 
 leaveRoutes.get(
   '/:id',
-  authorize('USER', 'HR', 'HOD', 'IC', 'VC', 'REGISTRAR', 'DIRECTOR_ACCOUNTS', 'ADMIN'),
+  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'REGISTRAR'),
   leaveController.getOne,
 );
 
