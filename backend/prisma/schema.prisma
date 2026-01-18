@@ -15,7 +15,7 @@ model Department {
   status    String   @default("Active")
   createdAt DateTime @default(now())
 
-  users     User[]
+  users         User[]
 }
 
 model Designation {
@@ -28,7 +28,7 @@ model Designation {
   history   DesignationHistory[]
 }
 
-enum Roles {
+enum Role {
   HR
   HOD
   Teacher
@@ -37,11 +37,17 @@ enum Roles {
   Registrar
 }
 
+enum Gender {
+  Male
+  Female
+  Other
+}
+
 model User {
   id               Int      @id @default(autoincrement())
   email            String   @unique
   supabaseUserId   String?  @unique // Link to Supabase Auth user
-  role             String
+  role             Role
   status           String   @default("Active")
   isFirstLogin     Boolean  @default(true)
   createdAt        DateTime @default(now())
@@ -54,7 +60,7 @@ model User {
 
   name             String
   fatherName       String
-  gender           String
+  gender           Gender
   domicile         String
   cnic             String
   dateOfBirth      DateTime?
@@ -87,21 +93,52 @@ model DesignationHistory {
   designation   Designation @relation(fields: [designationId], references: [id])
 }
 
-model LeaveRequest {
-  id             Int      @id @default(autoincrement())
-  userId         Int
-  type           String
-  fromDate       DateTime
-  toDate         DateTime
-  reason         String
-  attachmentPath String?
-  status         String   @default("Pending")
-  appliedAt      DateTime @default(now())
-  reviewedBy     Int?
-  reviewComments String?
-  currentApprover String? // Role of the person who needs to approve next
+model LeaveType {
+  id          Int    @id @default(autoincrement())
+  name        String @unique
 
-  user           User     @relation(fields: [userId], references: [id])
+  leaves        LeaveRequest[]
+  leavePolicies LeavePolicy[]
+}
+
+enum LeaveStatus {
+  Pending
+  Approved
+  Rejected
+}
+
+model LeaveRequest {
+  id              Int      @id @default(autoincrement())
+  userId          Int
+  leaveTypeId     Int       @default(0)
+  fromDate        DateTime
+  toDate          DateTime
+  reason          String
+  attachmentPath  String?
+  status          LeaveStatus
+  appliedAt       DateTime @default(now())
+  reviewComments  String?
+  currentApprover String?
+
+  user            User     @relation(fields: [userId], references: [id])
+  leaveType       LeaveType @relation(fields: [leaveTypeId], references: [id])
+}
+
+model LeavePolicy {
+  id              Int    @id @default(autoincrement())
+  leaveTypeId     Int
+  noOfDays        Int
+  eligibility     String     // Faculty, Non-Faculty, All
+  description     String?
+  departmentType  String    // Academic, Administrative
+  isForMale       Boolean
+  isForFemale     Boolean
+  canBeShortLeave Boolean
+  canBeFullLeave  Boolean
+  isFullPaid      Boolean
+  isHalfPaid      Boolean
+
+  leaveType  LeaveType @relation(fields: [leaveTypeId], references: [id])
 }
 
 model SalaryStructure {
