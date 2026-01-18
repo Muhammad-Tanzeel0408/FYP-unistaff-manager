@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import axios from 'axios';
 import { PrismaClient } from '@prisma/client';
+import { Role } from '@prisma/client';
 import { AppError } from '../middleware/errorHandler';
 
 const prisma = new PrismaClient();
