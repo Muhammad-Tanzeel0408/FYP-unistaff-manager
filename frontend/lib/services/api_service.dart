@@ -197,6 +197,17 @@ class ApiService {
     });
   }
 
+  // Leave Balance and Statistics
+  Future<Map<String, dynamic>> getLeaveBalance() async {
+    final response = await _dio.get('/leaves/getLeaveBalance');
+    return response.data;
+  }
+
+  Future<Map<String, dynamic>> getLeaveStats() async {
+    final response = await _dio.get('/leaves/getLeaveStats');
+    return response.data;
+  }
+
   // Helper method to extract list from response (handles pagination)
   List<T> _extractList<T>(dynamic responseData, T Function(Map<String, dynamic>) fromJson) {
     if (responseData is Map && responseData['data'] != null) {

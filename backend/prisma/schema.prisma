@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
+  provider = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
@@ -145,12 +145,24 @@ model SalaryStructure {
   id          Int      @id @default(autoincrement())
   grade       String
   basic       Decimal  @db.Decimal(8,2)
-  allowances  Decimal  @db.Decimal(8,2)
   deductions  Decimal  @db.Decimal(8,2)
   effectiveAt DateTime
   isActive    Boolean  @default(true)
 
+  allowances  Allowance[]
   slips       SalarySlip[]
+}
+
+model Allowance {
+  id                Int      @id @default(autoincrement())
+  salaryStructureId Int
+  name              String   // e.g., "House Rent", "Medical", "Transport", etc.
+  amount            Decimal  @db.Decimal(8,2)
+  isPercentage      Boolean  @default(false) // true if it's a percentage of basic salary
+  createdAt         DateTime @default(now())
+
+  salaryStructure   SalaryStructure @relation(fields: [salaryStructureId], references: [id], onDelete: Cascade)
+  slipAllowances    SalarySlipAllowance[]
 }
 
 model SalarySlip {
@@ -160,7 +172,7 @@ model SalarySlip {
   month          Int
   year           Int
   basic          Decimal  @db.Decimal(8,2)
-  allowances     Decimal  @db.Decimal(8,2)
+  totalAllowances Decimal @db.Decimal(8,2) // Calculated total of all allowances
   deductions     Decimal  @db.Decimal(8,2)
   netPay         Decimal  @db.Decimal(8,2)
   generatedAt    DateTime @default(now())
@@ -168,6 +180,19 @@ model SalarySlip {
 
   user           User         @relation(fields: [userId], references: [id])
   salaryMaster   SalaryStructure @relation(fields: [salaryMasterId], references: [id])
+  allowances     SalarySlipAllowance[]
+}
+
+model SalarySlipAllowance {
+  id            Int      @id @default(autoincrement())
+  salarySlipId  Int
+  allowanceId   Int
+  amount        Decimal  @db.Decimal(8,2) // Actual amount for this slip (calculated if percentage)
+  
+  salarySlip    SalarySlip @relation(fields: [salarySlipId], references: [id], onDelete: Cascade)
+  allowance     Allowance  @relation(fields: [allowanceId], references: [id])
+
+  @@unique([salarySlipId, allowanceId])
 }
 
 model Notification {

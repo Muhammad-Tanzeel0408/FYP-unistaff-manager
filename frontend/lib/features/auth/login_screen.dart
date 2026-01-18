@@ -16,7 +16,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -47,14 +46,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       return;
     }
 
-    setState(() => _isLoading = true);
-
     final success = await ref.read(authProvider.notifier).login(
           _emailController.text.trim(),
           _passwordController.text,
         );
-
-    setState(() => _isLoading = false);
 
     if (!mounted) return;
 
@@ -73,6 +68,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final authState = ref.watch(authProvider);
+    
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -126,7 +123,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   LoadingButton(
                     text: 'Login',
                     onPressed: _handleLogin,
-                    isLoading: _isLoading,
+                    isLoading: authState.isLoading,
                   ),
                 ],
               ),

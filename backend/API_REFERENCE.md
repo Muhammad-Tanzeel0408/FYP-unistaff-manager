@@ -1,5 +1,22 @@
 ## API Endpoints
 
+### User Roles and Permissions
+
+The system supports the following roles with their respective permissions:
+
+**Available Roles:**
+- `HR` - Human Resources (highest administrative privileges)
+- `HOD` - Head of Department
+- `Teacher` - Faculty member
+- `IC` - In-Charge
+- `VC` - Vice Chancellor
+- `Registrar` - Administrative registrar
+
+**Permission Levels:**
+- **HR**: Full access to all operations (user management, salary, leaves, departments, etc.)
+- **HOD/IC/VC/Registrar**: Can view most data and approve leaves based on workflow
+- **Teacher**: Can manage own profile, apply for leaves, view own salary slips
+
 ### Authentication
 
 **Password Reset Flow (OTP-based):**
@@ -77,7 +94,7 @@ Form Data (multipart/form-data):
 **Admin Operations:**
 - `GET /api/users` - List all users (with pagination and filters)
 - `GET /api/users/:id` - Get user details
-- `POST /api/users` - Create new user (HR, ADMIN)
+- `POST /api/users` - Create new user (HR)
 ```json
 {
     "name": "John Doe",
@@ -90,12 +107,12 @@ Form Data (multipart/form-data):
     "mobileNumber": "03001234567",
     "address": "Address",
     "employeeStatus": "Active",
-    "role": "USER",
+    "role": "Teacher",
     "email": "user@example.com",
     "password": "password123"
 }
 ```
-- `PUT /api/users/:id` - Update user (HR, ADMIN, with optional profile image upload)
+- `PUT /api/users/:id` - Update user (HR, with optional profile image upload)
 ```
 Form Data (multipart/form-data):
 - profileImage: (optional, image file - jpeg, png, jpg, webp, max 5MB)
@@ -104,13 +121,13 @@ Form Data (multipart/form-data):
 - departmentId: (optional) 1
 - ... (all other user fields)
 ```
-- `DELETE /api/users/:id` - Delete user (ADMIN)
+- `DELETE /api/users/:id` - Delete user (HR)
 
 ### Departments
 
 - `GET /api/departments` - List all departments
 - `GET /api/departments/:id` - Get department details
-- `POST /api/departments` - Create department (HR, ADMIN)
+- `POST /api/departments` - Create department (HR)
 ```json
 {
     "name": "Computer Science",
@@ -118,7 +135,7 @@ Form Data (multipart/form-data):
     "status": "Active"
 }
 ```
-- `PUT /api/departments/:id` - Update department (HR, ADMIN)
+- `PUT /api/departments/:id` - Update department (HR)
 ```json
 {
     "name": "Computer Science",
@@ -126,13 +143,13 @@ Form Data (multipart/form-data):
     "status": "Active"
 }
 ```
-- `DELETE /api/departments/:id` - Delete department (ADMIN)
+- `DELETE /api/departments/:id` - Delete department (HR)
 
 ### Designations
 
 - `GET /api/designations` - List all designations
 - `GET /api/designations/:id` - Get designation details
-- `POST /api/designations` - Create designation (HR, ADMIN)
+- `POST /api/designations` - Create designation (HR)
 ```json
 {
     "id": 1,
@@ -141,7 +158,7 @@ Form Data (multipart/form-data):
     "status": "Active"
 }
 ```
-- `PUT /api/designations/:id` - Update designation (HR, ADMIN)
+- `PUT /api/designations/:id` - Update designation (HR)
 ```json
 {
     "name": "Associate Professor",
@@ -149,7 +166,7 @@ Form Data (multipart/form-data):
     "status": "Active"
 }
 ```
-- `DELETE /api/designations/:id` - Delete designation (ADMIN)
+- `DELETE /api/designations/:id` - Delete designation (HR)
 
 ### Leaves
 
@@ -167,7 +184,7 @@ When a leave is approved by one role, it automatically moves to the next approve
 ```json
 {
     "userId": 1,
-    "type": "Sick Leave",
+    "leaveTypeId": 2,
     "fromDate": "2024-01-01T00:00:00.000Z",
     "toDate": "2024-01-05T00:00:00.000Z",
     "reason": "Medical emergency"
@@ -193,40 +210,259 @@ When a leave is approved by one role, it automatically moves to the next approve
     "reviewComments": "Reason for rejection"
 }
 ```
+- `GET /api/leaves/types` - Get all leave types
+- `GET /api/leaves/policies` - Get all leave policies
+- `GET /api/leaves/getLeaveStats` - Get current user's leave statistics (consumed, pending, remaining by type)
+- `GET /api/leaves/getLeaveBalance` - Get current user's simple leave balance summary
+
+**Leave Statistics Response:**
+```json
+{
+    "year": 2024,
+    "user": {
+        "id": 1,
+        "name": "John Doe",
+        "department": "Computer Science",
+        "designation": "Assistant Professor",
+        "gender": "Male"
+    },
+    "overallSummary": {
+        "totalLeaveTypes": 8,
+        "totalConsumedDays": 15,
+        "totalPendingDays": 3,
+        "totalRemainingDays": 82,
+        "totalLeavesTaken": 3,
+        "totalPendingLeaves": 1
+    },
+    "leaveTypeStats": [
+        {
+            "leaveType": {
+                "id": 1,
+                "name": "Casual Leave"
+            },
+            "policy": {
+                "id": 1,
+                "totalAllowedDays": 20,
+                "eligibility": "For All Employees",
+                "departmentType": "For All Department Types",
+                "isFullPaid": true,
+                "isHalfPaid": false,
+                "canBeShortLeave": true,
+                "canBeFullLeave": true
+            },
+            "statistics": {
+                "totalAllowedDays": 20,
+                "consumedDays": 5,
+                "pendingDays": 3,
+                "remainingDays": 12,
+                "totalLeavesTaken": 2,
+                "pendingLeaves": 1
+            },
+            "recentLeaves": [
+                {
+                    "id": 1,
+                    "fromDate": "2024-02-15T00:00:00.000Z",
+                    "toDate": "2024-02-17T00:00:00.000Z",
+                    "reason": "Personal work",
+                    "status": "Pending",
+                    "appliedAt": "2024-02-10T00:00:00.000Z",
+                    "reviewComments": null
+                }
+            ]
+        }
+    ]
+}
+```
+
+**Leave Balance Summary Response:**
+```json
+{
+    "year": 2024,
+    "summary": {
+        "totalAllowedDays": 100,
+        "consumedDays": 15,
+        "pendingDays": 3,
+        "remainingDays": 82,
+        "totalLeavesTaken": 3,
+        "pendingLeaves": 1,
+        "rejectedLeaves": 0
+    }
+}
+```
+
+**Available Leave Types (seeded):**
+- Earned Leave
+- Casual Leave  
+- Sick Leave
+- Study Leave
+- Maternity Leave
+- Duty Leave
+- Disability Leave
+- Extraordinary Leave
+- Special Leave
+- Foreign Service Leave
+- Sabbatical Leave
+- Summer Leave
+
+### Leave Types
+
+- `GET /api/leave-types` - List all leave types
+- `GET /api/leave-types/:id` - Get leave type details (with policies and recent leaves)
+- `POST /api/leave-types` - Create leave type (HR)
+```json
+{
+    "name": "Sick Leave"
+}
+```
+- `PUT /api/leave-types/:id` - Update leave type (HR)
+```json
+{
+    "name": "Medical Leave"
+}
+```
+- `DELETE /api/leave-types/:id` - Delete leave type (HR)
+
+### Leave Policies
+
+- `GET /api/leave-policies` - List all leave policies
+- `GET /api/leave-policies/:id` - Get leave policy details
+- `POST /api/leave-policies` - Create leave policy (HR)
+```json
+{
+    "leaveTypeId": 1,
+    "noOfDays": 30,
+    "eligibility": "For All Employees",
+    "description": "Annual sick leave allowance",
+    "departmentType": "For All Department Types",
+    "isForMale": true,
+    "isForFemale": true,
+    "canBeShortLeave": true,
+    "canBeFullLeave": true,
+    "isFullPaid": true,
+    "isHalfPaid": false
+}
+```
+- `PUT /api/leave-policies/:id` - Update leave policy (HR)
+- `DELETE /api/leave-policies/:id` - Delete leave policy (HR)
 
 ### Salaries
 
-- `GET /api/salary-masters` - List salary masters
-- `POST /api/salary-masters` - Create salary master (DIRECTOR_ACCOUNTS, ADMIN)
+**Salary Structure with Allowances:**
+The salary system now supports individual allowances that can be either fixed amounts or percentage-based calculations.
+
+- `GET /api/salary-masters` - List salary masters (includes allowances)
+- `POST /api/salary-masters` - Create salary master with allowances (HR)
 ```json
 {
     "grade": "BPS-21",
     "basic": 100000.00,
-    "allowances": 20000.00,
     "deductions": 5000.00,
     "effectiveAt": "2024-01-01T00:00:00.000Z",
-    "isActive": true
+    "isActive": true,
+    "allowances": [
+        {
+            "name": "House Rent Allowance",
+            "amount": 20000.00,
+            "isPercentage": false
+        },
+        {
+            "name": "Medical Allowance",
+            "amount": 10,
+            "isPercentage": true
+        }
+    ]
 }
 ```
-- `PUT /api/salary-masters/:id` - Update salary master
+- `PUT /api/salary-masters/:id` - Update salary master with allowances (HR)
 ```json
 {
     "grade": "BPS-21",
     "basic": 110000.00,
-    "allowances": 25000.00,
     "deductions": 5000.00,
     "effectiveAt": "2024-01-01T00:00:00.000Z",
-    "isActive": true
+    "isActive": true,
+    "allowances": [
+        {
+            "name": "House Rent Allowance",
+            "amount": 25000.00,
+            "isPercentage": false
+        }
+    ]
 }
 ```
-- `POST /api/salaries/:userId/generate-slip` - Generate salary slip PDF
+- `POST /api/salaries/:userId/generate-slip` - Generate salary slip PDF with detailed allowance breakdown (HR)
 ```json
 {
     "month": 1,
     "year": 2024
 }
 ```
-- `GET /api/salaries/slips/:userId` - Get employee salary slips
+- `GET /api/salaries/slips/:userId` - Get employee salary slips (includes allowance details)
+
+**Enhanced Salary Slip Response:**
+```json
+{
+    "id": 1,
+    "month": 1,
+    "year": 2024,
+    "basic": 100000.00,
+    "totalAllowances": 30000.00,
+    "deductions": 5000.00,
+    "netPay": 125000.00,
+    "generatedAt": "2024-01-01T00:00:00.000Z",
+    "filePath": "salary-slips/1/2024-01.pdf",
+    "signedUrl": "https://...",
+    "allowances": [
+        {
+            "id": 1,
+            "amount": 20000.00,
+            "allowance": {
+                "id": 1,
+                "name": "House Rent Allowance",
+                "isPercentage": false
+            }
+        },
+        {
+            "id": 2,
+            "amount": 10000.00,
+            "allowance": {
+                "id": 2,
+                "name": "Medical Allowance",
+                "isPercentage": true
+            }
+        }
+    ]
+}
+```
+
+### Allowances
+
+**Individual Allowance Management:**
+Allowances are now managed separately and can be associated with salary structures.
+
+- `GET /api/allowances` - List all allowances
+  - Query params:
+    - `salaryStructureId`: Filter by salary structure ID
+- `GET /api/allowances/salary-structure/:id` - Get allowances for specific salary structure
+- `GET /api/allowances/:id` - Get allowance details
+- `POST /api/allowances` - Create allowance (HR)
+```json
+{
+    "salaryStructureId": 1,
+    "name": "Transport Allowance",
+    "amount": 5000.00,
+    "isPercentage": false
+}
+```
+- `PUT /api/allowances/:id` - Update allowance (HR)
+```json
+{
+    "name": "Transport Allowance",
+    "amount": 7000.00,
+    "isPercentage": false
+}
+```
+- `DELETE /api/allowances/:id` - Delete allowance (HR)
 
 ### Notifications
 
@@ -237,7 +473,7 @@ When a leave is approved by one role, it automatically moves to the next approve
     "ids": [1, 2, 3]
 }
 ```
-- `POST /api/notifications/send` - Send notification (ADMIN)
+- `POST /api/notifications/send` - Send notification (HR)
 ```json
 {
     "title": "Notification Title",

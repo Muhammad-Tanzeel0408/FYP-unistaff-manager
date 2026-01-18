@@ -46,12 +46,28 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
     final gradeController = TextEditingController(text: salary?.grade ?? '');
     final basicController = TextEditingController(
         text: salary?.basic.toString() ?? '');
-    final allowancesController =
-        TextEditingController(text: salary?.allowances.toString() ?? '');
     final deductionsController =
         TextEditingController(text: salary?.deductions.toString() ?? '');
     DateTime selectedDate = salary?.effectiveAt ?? DateTime.now();
     bool isActive = salary?.isActive ?? true;
+    
+    // Allowances list - populate from existing salary if editing
+    List<Map<String, dynamic>> allowances = [
+      {'name': 'House Rent Allowance', 'amount': 0.0, 'isPercentage': false},
+      {'name': 'Medical Allowance', 'amount': 0.0, 'isPercentage': false},
+      {'name': 'Transport Allowance', 'amount': 0.0, 'isPercentage': false},
+    ];
+    
+    // If editing, populate with existing allowances
+    if (salary?.allowances != null) {
+      for (var existingAllowance in salary!.allowances!) {
+        final index = allowances.indexWhere((a) => a['name'] == existingAllowance.name);
+        if (index != -1) {
+          allowances[index]['amount'] = existingAllowance.amount;
+          allowances[index]['isPercentage'] = existingAllowance.isPercentage;
+        }
+      }
+    }
 
     await showDialog(
       context: context,
@@ -73,11 +89,55 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
                   keyboardType: TextInputType.number,
                 ),
                 const SizedBox(height: 16),
-                CustomTextField(
-                  label: 'Allowances',
-                  controller: allowancesController,
-                  keyboardType: TextInputType.number,
+                // Allowances section
+                const Text(
+                  'Allowances',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
+                const SizedBox(height: 8),
+                ...allowances.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final allowance = entry.value;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8.0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: Text(allowance['name']),
+                        ),
+                        Expanded(
+                          child: TextFormField(
+                            initialValue: allowance['amount'].toString(),
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            onChanged: (value) {
+                              allowances[index]['amount'] = double.tryParse(value) ?? 0.0;
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 60,
+                          child: CheckboxListTile(
+                            title: const Text('%', style: TextStyle(fontSize: 12)),
+                            value: allowance['isPercentage'],
+                            onChanged: (value) {
+                              setDialogState(() {
+                                allowances[index]['isPercentage'] = value ?? false;
+                              });
+                            },
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
                 const SizedBox(height: 16),
                 CustomTextField(
                   label: 'Deductions',
@@ -138,7 +198,6 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
                 try {
                   final apiService = ApiService();
                   final basic = double.tryParse(basicController.text);
-                  final allowances = double.tryParse(allowancesController.text) ?? 0.0;
                   final deductions = double.tryParse(deductionsController.text) ?? 0.0;
 
                   if (basic == null) {
@@ -151,13 +210,18 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
                     return;
                   }
 
+                  // Filter out allowances with zero amounts
+                  final validAllowances = allowances
+                      .where((allowance) => allowance['amount'] > 0)
+                      .toList();
+
                   final data = {
                     'grade': gradeController.text.trim(),
                     'basic': basic,
-                    'allowances': allowances,
                     'deductions': deductions,
                     'effectiveAt': selectedDate.toIso8601String(),
                     'isActive': isActive,
+                    'allowances': validAllowances,
                   };
 
                   if (salary == null) {
@@ -269,7 +333,7 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
                           child: ListTile(
                             title: Text(salary.grade),
                             subtitle: Text(
-                                'Basic: ${NumberFormat.currency(symbol: '₹').format(salary.basic)} | Net: ${NumberFormat.currency(symbol: '₹').format(salary.basic + salary.allowances - salary.deductions)}'),
+                                'Basic: ${NumberFormat.currency(symbol: 'Rs.').format(salary.basic)} | Net: ${NumberFormat.currency(symbol: 'Rs.').format(salary.basic + salary.totalAllowances - salary.deductions)}'),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [

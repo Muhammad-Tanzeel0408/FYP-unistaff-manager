@@ -50,7 +50,7 @@ const createNotification = async (
 const getUsersByRole = async (role: string): Promise<number[]> => {
   const users = await prisma.user.findMany({
     where: {
-      role,
+      role: role as any, // Cast to handle enum type
       status: 'Active',
     },
     select: {
@@ -66,7 +66,7 @@ export const create = async (
   next: NextFunction,
 ) => {
   try {
-    const { userId, type, fromDate, toDate, reason } = req.body;
+    const { userId, leaveTypeId, fromDate, toDate, reason } = req.body;
     const userIdStr = Array.isArray(userId) ? userId[0] : userId;
     const userIdInt = parseInt(userIdStr);
     const file = req.file;
@@ -77,6 +77,15 @@ export const create = async (
 
     if (!user) {
       return next(new AppError('User not found', 404));
+    }
+
+    // Verify leave type exists
+    const leaveType = await prisma.leaveType.findUnique({
+      where: { id: parseInt(leaveTypeId) },
+    });
+
+    if (!leaveType) {
+      return next(new AppError('Leave type not found', 404));
     }
 
     const from = new Date(fromDate);
@@ -110,7 +119,7 @@ export const create = async (
     const leave = await prisma.leaveRequest.create({
       data: {
         userId: userIdInt,
-        type,
+        leaveTypeId: parseInt(leaveTypeId),
         fromDate: from,
         toDate: to,
         reason,
@@ -127,6 +136,12 @@ export const create = async (
             designation: true,
           },
         },
+        leaveType: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
       },
     });
 
@@ -137,7 +152,7 @@ export const create = async (
         await createNotification(
           approverId,
           'New Leave Request',
-          `${user.name} has applied for ${type} leave from ${from.toLocaleDateString()} to ${to.toLocaleDateString()}`,
+          `${user.name} has applied for ${leaveType.name} leave from ${from.toLocaleDateString()} to ${to.toLocaleDateString()}`,
         );
       }
     }
@@ -190,6 +205,12 @@ export const getAll = async (
               designation: true,
             },
           },
+          leaveType: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
         },
         take: limit,
         skip: offset,
@@ -217,9 +238,14 @@ export const getOne = async (
   try {
     const { id } = req.params;
     const idStr = Array.isArray(id) ? id[0] : id;
+    const idInt = parseInt(idStr);
+
+    if (isNaN(idInt)) {
+      return next(new AppError('Invalid leave request ID', 400));
+    }
 
     const leave = await prisma.leaveRequest.findUnique({
-      where: { id: parseInt(idStr) },
+      where: { id: idInt },
       include: {
         user: {
           include: {
@@ -227,11 +253,17 @@ export const getOne = async (
             designation: true,
           },
         },
+        leaveType: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
       },
     });
 
     if (!leave) {
-      return next(new AppError(`Leave request with ID ${id} not found`, 404));
+      return next(new AppError(`Leave request with ID ${idInt} not found`, 404));
     }
 
     if (req.user!.role === 'USER' && leave.userId !== req.user!.id) {
@@ -252,17 +284,23 @@ export const approve = async (
   try {
     const { id } = req.params;
     const idStr = Array.isArray(id) ? id[0] : id;
+    const idInt = parseInt(idStr);
     const { reviewComments } = req.body;
 
+    if (isNaN(idInt)) {
+      return next(new AppError('Invalid leave request ID', 400));
+    }
+
     const leave = await prisma.leaveRequest.findUnique({
-      where: { id: parseInt(idStr) },
+      where: { id: idInt },
       include: {
         user: true,
+        leaveType: true,
       },
     });
 
     if (!leave) {
-      return next(new AppError(`Leave request with ID ${idStr} not found`, 404));
+      return next(new AppError(`Leave request with ID ${idInt} not found`, 404));
     }
 
     if (leave.status !== 'Pending') {
@@ -285,15 +323,20 @@ export const approve = async (
     }
 
     const updated = await prisma.leaveRequest.update({
-      where: { id: parseInt(idStr) },
+      where: { id: idInt },
       data: {
-        status: newStatus,
-        reviewedBy: req.user!.id,
+        status: newStatus as any, // Cast to handle enum type
         reviewComments: reviewComments || null,
         currentApprover: nextApprover,
       },
       include: {
         user: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        leaveType: {
           select: {
             id: true,
             name: true,
@@ -310,7 +353,7 @@ export const approve = async (
         await createNotification(
           approverId,
           'Leave Request Pending Approval',
-          `${leave.user.name}'s ${leave.type} leave request has been approved by ${req.user!.role} and is now pending your approval`,
+          `${leave.user.name}'s ${leave.leaveType.name} leave request has been approved by ${req.user!.role} and is now pending your approval`,
         );
       }
     } else {
@@ -318,7 +361,7 @@ export const approve = async (
       await createNotification(
         leave.userId,
         'Leave Request Approved',
-        `Your ${leave.type} leave request from ${leave.fromDate.toLocaleDateString()} to ${leave.toDate.toLocaleDateString()} has been fully approved`,
+        `Your ${leave.leaveType.name} leave request from ${leave.fromDate.toLocaleDateString()} to ${leave.toDate.toLocaleDateString()} has been fully approved`,
       );
     }
 
@@ -336,17 +379,23 @@ export const reject = async (
   try {
     const { id } = req.params;
     const idStr = Array.isArray(id) ? id[0] : id;
+    const idInt = parseInt(idStr);
     const { reviewComments } = req.body;
 
+    if (isNaN(idInt)) {
+      return next(new AppError('Invalid leave request ID', 400));
+    }
+
     const leave = await prisma.leaveRequest.findUnique({
-      where: { id: parseInt(idStr) },
+      where: { id: idInt },
       include: {
         user: true,
+        leaveType: true,
       },
     });
 
     if (!leave) {
-      return next(new AppError(`Leave request with ID ${idStr} not found`, 404));
+      return next(new AppError(`Leave request with ID ${idInt} not found`, 404));
     }
 
     if (leave.status !== 'Pending') {
@@ -363,15 +412,20 @@ export const reject = async (
     }
 
     const updated = await prisma.leaveRequest.update({
-      where: { id: parseInt(idStr) },
+      where: { id: idInt },
       data: {
-        status: 'Rejected',
-        reviewedBy: req.user!.id,
+        status: 'Rejected' as any, // Cast to handle enum type
         reviewComments,
         currentApprover: null,
       },
       include: {
         user: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        leaveType: {
           select: {
             id: true,
             name: true,
@@ -384,10 +438,321 @@ export const reject = async (
     await createNotification(
       leave.userId,
       'Leave Request Rejected',
-      `Your ${leave.type} leave request has been rejected by ${req.user!.role}. Reason: ${reviewComments}`,
+      `Your ${leave.leaveType.name} leave request has been rejected by ${req.user!.role}. Reason: ${reviewComments}`,
     );
 
     res.json(updated);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getLeaveTypes = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const leaveTypes = await prisma.leaveType.findMany({
+      orderBy: { name: 'asc' },
+    });
+    res.json(leaveTypes);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getLeavePolicies = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const policies = await prisma.leavePolicy.findMany({
+      include: {
+        leaveType: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+      orderBy: { leaveTypeId: 'asc' },
+    });
+    res.json(policies);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getLeaveStats = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const userId = req.user!.id;
+    const currentYear = new Date().getFullYear();
+    
+    // Get user details to determine applicable leave policies
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        department: true,
+        designation: true,
+      },
+    });
+
+    if (!user) {
+      return next(new AppError('User not found', 404));
+    }
+
+    // Get all leave types with their policies
+    const leaveTypes = await prisma.leaveType.findMany({
+      include: {
+        leavePolicies: {
+          where: {
+            // Filter policies based on user eligibility
+            OR: [
+              { eligibility: 'For All Employees' },
+              { 
+                AND: [
+                  { eligibility: 'Faculty' },
+                  { OR: [
+                    { departmentType: 'Academic' },
+                    { departmentType: 'For All Department Types' }
+                  ]}
+                ]
+              },
+              { 
+                AND: [
+                  { eligibility: 'Non-Faculty' },
+                  { OR: [
+                    { departmentType: 'Administrative' },
+                    { departmentType: 'For All Department Types' }
+                  ]}
+                ]
+              }
+            ],
+            // Gender-based filtering
+            AND: [
+              user.gender === 'Male' ? { isForMale: true } : { isForFemale: true }
+            ]
+          },
+        },
+        leaves: {
+          where: {
+            userId: userId,
+            fromDate: {
+              gte: new Date(`${currentYear}-01-01`),
+            },
+            toDate: {
+              lte: new Date(`${currentYear}-12-31`),
+            },
+          },
+          orderBy: { appliedAt: 'desc' },
+        },
+      },
+    });
+
+    // Calculate statistics for each leave type
+    const leaveStats = leaveTypes.map(leaveType => {
+      const policy = leaveType.leavePolicies[0]; // Take the first applicable policy
+      const userLeaves = leaveType.leaves;
+
+      // Calculate consumed days
+      const approvedLeaves = userLeaves.filter(leave => leave.status === 'Approved');
+      const consumedDays = approvedLeaves.reduce((total, leave) => {
+        const fromDate = new Date(leave.fromDate);
+        const toDate = new Date(leave.toDate);
+        const diffTime = Math.abs(toDate.getTime() - fromDate.getTime());
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1; // +1 to include both start and end dates
+        return total + diffDays;
+      }, 0);
+
+      // Count pending leaves
+      const pendingLeaves = userLeaves.filter(leave => leave.status === 'Pending');
+      const pendingDays = pendingLeaves.reduce((total, leave) => {
+        const fromDate = new Date(leave.fromDate);
+        const toDate = new Date(leave.toDate);
+        const diffTime = Math.abs(toDate.getTime() - fromDate.getTime());
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+        return total + diffDays;
+      }, 0);
+
+      // Calculate remaining days
+      const totalAllowed = policy ? policy.noOfDays : 0;
+      const remainingDays = Math.max(0, totalAllowed - consumedDays - pendingDays);
+
+      return {
+        leaveType: {
+          id: leaveType.id,
+          name: leaveType.name,
+        },
+        policy: policy ? {
+          id: policy.id,
+          totalAllowedDays: policy.noOfDays,
+          eligibility: policy.eligibility,
+          departmentType: policy.departmentType,
+          isFullPaid: policy.isFullPaid,
+          isHalfPaid: policy.isHalfPaid,
+          canBeShortLeave: policy.canBeShortLeave,
+          canBeFullLeave: policy.canBeFullLeave,
+        } : null,
+        statistics: {
+          totalAllowedDays: totalAllowed,
+          consumedDays,
+          pendingDays,
+          remainingDays,
+          totalLeavesTaken: approvedLeaves.length,
+          pendingLeaves: pendingLeaves.length,
+        },
+        recentLeaves: userLeaves.slice(0, 5).map(leave => ({
+          id: leave.id,
+          fromDate: leave.fromDate,
+          toDate: leave.toDate,
+          reason: leave.reason,
+          status: leave.status,
+          appliedAt: leave.appliedAt,
+          reviewComments: leave.reviewComments,
+        })),
+      };
+    });
+
+    // Filter out leave types that don't have applicable policies (unless they have existing leaves)
+    const filteredStats = leaveStats.filter(stat => 
+      stat.policy !== null || stat.recentLeaves.length > 0
+    );
+
+    // Calculate overall summary
+    const overallSummary = {
+      totalLeaveTypes: filteredStats.length,
+      totalConsumedDays: filteredStats.reduce((sum, stat) => sum + stat.statistics.consumedDays, 0),
+      totalPendingDays: filteredStats.reduce((sum, stat) => sum + stat.statistics.pendingDays, 0),
+      totalRemainingDays: filteredStats.reduce((sum, stat) => sum + stat.statistics.remainingDays, 0),
+      totalLeavesTaken: filteredStats.reduce((sum, stat) => sum + stat.statistics.totalLeavesTaken, 0),
+      totalPendingLeaves: filteredStats.reduce((sum, stat) => sum + stat.statistics.pendingLeaves, 0),
+    };
+
+    res.json({
+      year: currentYear,
+      user: {
+        id: user.id,
+        name: user.name,
+        department: user.department.name,
+        designation: user.designation.name,
+        gender: user.gender,
+      },
+      overallSummary,
+      leaveTypeStats: filteredStats,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getLeaveBalance = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const userId = req.user!.id;
+    const currentYear = new Date().getFullYear();
+    
+    // Get user details
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        gender: true,
+      },
+    });
+
+    if (!user) {
+      return next(new AppError('User not found', 404));
+    }
+
+    // Get user's leaves for current year
+    const userLeaves = await prisma.leaveRequest.findMany({
+      where: {
+        userId: userId,
+        fromDate: {
+          gte: new Date(`${currentYear}-01-01`),
+        },
+        toDate: {
+          lte: new Date(`${currentYear}-12-31`),
+        },
+      },
+      include: {
+        leaveType: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+    });
+
+    // Get applicable leave policies
+    const leavePolicies = await prisma.leavePolicy.findMany({
+      where: {
+        OR: [
+          { eligibility: 'For All Employees' },
+          { eligibility: 'Faculty' },
+          { eligibility: 'Non-Faculty' },
+        ],
+        AND: [
+          user.gender === 'Male' ? { isForMale: true } : { isForFemale: true }
+        ]
+      },
+      include: {
+        leaveType: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+    });
+
+    // Calculate quick summary
+    const totalApprovedDays = userLeaves
+      .filter(leave => leave.status === 'Approved')
+      .reduce((total, leave) => {
+        const fromDate = new Date(leave.fromDate);
+        const toDate = new Date(leave.toDate);
+        const diffTime = Math.abs(toDate.getTime() - fromDate.getTime());
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+        return total + diffDays;
+      }, 0);
+
+    const totalPendingDays = userLeaves
+      .filter(leave => leave.status === 'Pending')
+      .reduce((total, leave) => {
+        const fromDate = new Date(leave.fromDate);
+        const toDate = new Date(leave.toDate);
+        const diffTime = Math.abs(toDate.getTime() - fromDate.getTime());
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+        return total + diffDays;
+      }, 0);
+
+    const totalAllowedDays = leavePolicies.reduce((sum, policy) => sum + policy.noOfDays, 0);
+    const totalRemainingDays = Math.max(0, totalAllowedDays - totalApprovedDays - totalPendingDays);
+
+    res.json({
+      year: currentYear,
+      summary: {
+        totalAllowedDays,
+        consumedDays: totalApprovedDays,
+        pendingDays: totalPendingDays,
+        remainingDays: totalRemainingDays,
+        totalLeavesTaken: userLeaves.filter(leave => leave.status === 'Approved').length,
+        pendingLeaves: userLeaves.filter(leave => leave.status === 'Pending').length,
+        rejectedLeaves: userLeaves.filter(leave => leave.status === 'Rejected').length,
+      },
+    });
   } catch (error) {
     next(error);
   }

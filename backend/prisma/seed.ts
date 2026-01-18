@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, LeaveStatus } from '@prisma/client';
 import { initializeSupabase, getSupabaseClient } from '../src/utils/supabase.util';
 
 const prisma = new PrismaClient();
@@ -112,20 +112,43 @@ async function main() {
 
   console.log('Created designations');
 
-  // Create Salary Structures
+  // Create Salary Structures with Allowances
   const existingSalary1 = await prisma.salaryStructure.findFirst({
     where: { grade: 'BPS-21', isActive: true },
   });
   if (!existingSalary1) {
-    await prisma.salaryStructure.create({
+    const salary1 = await prisma.salaryStructure.create({
       data: {
         grade: 'BPS-21',
         basic: 150000,
-        allowances: 50000,
         deductions: 10000,
         effectiveAt: new Date('2024-01-01'),
         isActive: true,
       },
+    });
+
+    // Create allowances for BPS-21
+    await prisma.allowance.createMany({
+      data: [
+        {
+          salaryStructureId: salary1.id,
+          name: 'House Rent Allowance',
+          amount: 30000,
+          isPercentage: false,
+        },
+        {
+          salaryStructureId: salary1.id,
+          name: 'Medical Allowance',
+          amount: 15000,
+          isPercentage: false,
+        },
+        {
+          salaryStructureId: salary1.id,
+          name: 'Transport Allowance',
+          amount: 5000,
+          isPercentage: false,
+        },
+      ],
     });
   }
 
@@ -133,15 +156,38 @@ async function main() {
     where: { grade: 'BPS-18', isActive: true },
   });
   if (!existingSalary2) {
-    await prisma.salaryStructure.create({
+    const salary2 = await prisma.salaryStructure.create({
       data: {
         grade: 'BPS-18',
         basic: 100000,
-        allowances: 30000,
         deductions: 7000,
         effectiveAt: new Date('2024-01-01'),
         isActive: true,
       },
+    });
+
+    // Create allowances for BPS-18
+    await prisma.allowance.createMany({
+      data: [
+        {
+          salaryStructureId: salary2.id,
+          name: 'House Rent Allowance',
+          amount: 20000,
+          isPercentage: false,
+        },
+        {
+          salaryStructureId: salary2.id,
+          name: 'Medical Allowance',
+          amount: 8000,
+          isPercentage: false,
+        },
+        {
+          salaryStructureId: salary2.id,
+          name: 'Transport Allowance',
+          amount: 2000,
+          isPercentage: false,
+        },
+      ],
     });
   }
 
@@ -149,15 +195,38 @@ async function main() {
     where: { grade: 'BPS-19', isActive: true },
   });
   if (!existingSalary3) {
-    await prisma.salaryStructure.create({
+    const salary3 = await prisma.salaryStructure.create({
       data: {
         grade: 'BPS-19',
         basic: 120000,
-        allowances: 35000,
         deductions: 8000,
         effectiveAt: new Date('2024-01-01'),
         isActive: true,
       },
+    });
+
+    // Create allowances for BPS-19
+    await prisma.allowance.createMany({
+      data: [
+        {
+          salaryStructureId: salary3.id,
+          name: 'House Rent Allowance',
+          amount: 25000,
+          isPercentage: false,
+        },
+        {
+          salaryStructureId: salary3.id,
+          name: 'Medical Allowance',
+          amount: 8000,
+          isPercentage: false,
+        },
+        {
+          salaryStructureId: salary3.id,
+          name: 'Transport Allowance',
+          amount: 2000,
+          isPercentage: false,
+        },
+      ],
     });
   }
 
@@ -165,15 +234,38 @@ async function main() {
     where: { grade: 'BPS-22', isActive: true },
   });
   if (!existingSalary4) {
-    await prisma.salaryStructure.create({
+    const salary4 = await prisma.salaryStructure.create({
       data: {
         grade: 'BPS-22',
         basic: 200000,
-        allowances: 70000,
         deductions: 15000,
         effectiveAt: new Date('2024-01-01'),
         isActive: true,
       },
+    });
+
+    // Create allowances for BPS-22
+    await prisma.allowance.createMany({
+      data: [
+        {
+          salaryStructureId: salary4.id,
+          name: 'House Rent Allowance',
+          amount: 40000,
+          isPercentage: false,
+        },
+        {
+          salaryStructureId: salary4.id,
+          name: 'Medical Allowance',
+          amount: 20000,
+          isPercentage: false,
+        },
+        {
+          salaryStructureId: salary4.id,
+          name: 'Transport Allowance',
+          amount: 10000,
+          isPercentage: false,
+        },
+      ],
     });
   }
 
@@ -512,7 +604,7 @@ async function main() {
       email: hodEmail,
       password: defaultPassword,
       email_confirm: true,
-      user_metadata: { role: 'Teacher' },
+      user_metadata: { role: 'HOD' },
     });
     if (error) {
       console.error('Error creating User in Supabase:', error);
@@ -645,6 +737,9 @@ async function main() {
 
   // Create Designation History for all employees
   const employeeDesignations = [
+    { employee: userEmployee, designation: desig2 },
+    { employee: hrUser, designation: desig3 },
+    { employee: directorUser, designation: desig4 },
     { employee: hodEmployee, designation: desig2 },
     { employee: icEmployee, designation: desig5 },
     { employee: vcEmployee, designation: desig6 }
@@ -668,6 +763,159 @@ async function main() {
   }
 
   console.log('Created users');
+
+  // Create some sample leave requests
+  const sampleLeaveRequests = [
+    {
+      userId: userEmployee.id,
+      leaveTypeId: casualLeave.id,
+      fromDate: new Date('2024-02-15'),
+      toDate: new Date('2024-02-17'),
+      reason: 'Personal work',
+      status: LeaveStatus.Pending,
+      currentApprover: 'HOD',
+    },
+    {
+      userId: hodEmployee.id,
+      leaveTypeId: earnedLeave.id,
+      fromDate: new Date('2024-03-01'),
+      toDate: new Date('2024-03-03'),
+      reason: 'Family function',
+      status: LeaveStatus.Approved,
+      currentApprover: null,
+    },
+    {
+      userId: userEmployee.id,
+      leaveTypeId: sickLeave.id,
+      fromDate: new Date('2024-01-20'),
+      toDate: new Date('2024-01-22'),
+      reason: 'Medical treatment',
+      status: LeaveStatus.Approved,
+      currentApprover: null,
+    },
+  ];
+
+  for (const leaveRequest of sampleLeaveRequests) {
+    const existingLeave = await prisma.leaveRequest.findFirst({
+      where: {
+        userId: leaveRequest.userId,
+        fromDate: leaveRequest.fromDate,
+        toDate: leaveRequest.toDate,
+      },
+    });
+
+    if (!existingLeave) {
+      await prisma.leaveRequest.create({
+        data: leaveRequest,
+      });
+    }
+  }
+
+  console.log('Created sample leave requests');
+
+  // Create some sample notifications
+  const sampleNotifications = [
+    {
+      userId: hrUser.id,
+      title: 'Sample Notification on seed',
+      body: `${userEmployee.name} has applied for Casual Leave from 2024-02-15 to 2024-02-17`,
+      isRead: false,
+    },
+    {
+      userId: userEmployee.id,
+      title: 'Sample Notification on seed',
+      body: 'Your Sick Leave request from 2024-01-20 to 2024-01-22 has been approved',
+      isRead: true,
+    },
+    {
+      userId: hodEmployee.id,
+      title: 'Sample Notification on seed',
+      body: 'Your Earned Leave request from 2024-03-01 to 2024-03-03 has been approved',
+      isRead: false,
+    },
+  ];
+
+  for (const notification of sampleNotifications) {
+    await prisma.notification.create({
+      data: notification,
+    });
+  }
+
+  console.log('Created sample notifications');
+
+  // Create a sample salary slip with allowances
+  const existingSalarySlip = await prisma.salarySlip.findFirst({
+    where: {
+      userId: userEmployee.id,
+      month: 1,
+      year: 2024,
+    },
+  });
+
+  if (!existingSalarySlip) {
+    // Get the salary structure for the user
+    const userSalaryStructure = await prisma.salaryStructure.findFirst({
+      where: {
+        grade: 'BPS-18',
+        isActive: true,
+      },
+      include: {
+        allowances: true,
+      },
+    });
+
+    if (userSalaryStructure) {
+      // Calculate total allowances
+      let totalAllowances = 0;
+      const allowanceDetails: Array<{ allowanceId: number; amount: number }> = [];
+
+      for (const allowance of userSalaryStructure.allowances) {
+        let amount = allowance.amount.toNumber();
+        
+        // If it's a percentage, calculate based on basic salary
+        if (allowance.isPercentage) {
+          amount = (userSalaryStructure.basic.toNumber() * amount) / 100;
+        }
+        
+        totalAllowances += amount;
+        allowanceDetails.push({
+          allowanceId: allowance.id,
+          amount,
+        });
+      }
+
+      const basic = userSalaryStructure.basic.toNumber();
+      const deductions = userSalaryStructure.deductions.toNumber();
+      const netPay = basic + totalAllowances - deductions;
+
+      // Create salary slip
+      const salarySlip = await prisma.salarySlip.create({
+        data: {
+          userId: userEmployee.id,
+          salaryMasterId: userSalaryStructure.id,
+          month: 1,
+          year: 2024,
+          basic,
+          totalAllowances,
+          deductions,
+          netPay,
+        },
+      });
+
+      // Create allowance details for this slip
+      if (allowanceDetails.length > 0) {
+        await prisma.salarySlipAllowance.createMany({
+          data: allowanceDetails.map(detail => ({
+            salarySlipId: salarySlip.id,
+            allowanceId: detail.allowanceId,
+            amount: detail.amount,
+          })),
+        });
+      }
+
+      console.log('Created sample salary slip with allowances');
+    }
+  }
   console.log('Seeding completed!');
   console.log('\nSample accounts:');
   console.log('HR: shayanahmed393@gmail.com / password123');

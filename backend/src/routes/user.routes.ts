@@ -50,14 +50,14 @@ userRoutes.get(
     query('offset').optional().isInt({ min: 0 }).withMessage('Offset must be a non-negative integer'),
   ],
   validateRequest,
-  authorize('USER', 'HR', 'HOD', 'IC', 'VC', 'REGISTRAR', 'DIRECTOR_ACCOUNTS', 'ADMIN'),
+  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'Registrar'),
   userController.getAll,
 );
 
 // Admin operations: Get user by ID
 userRoutes.get(
   '/:id',
-  authorize('USER', 'HR', 'HOD', 'IC', 'VC', 'REGISTRAR', 'DIRECTOR_ACCOUNTS', 'ADMIN'),
+  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'Registrar'),
   userController.getOne,
 );
 
@@ -73,7 +73,7 @@ userRoutes.post(
     body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
   ],
   validateRequest,
-  authorize('HR', 'ADMIN'),
+  authorize('HR'),
   userController.create,
 );
 
@@ -82,13 +82,13 @@ userRoutes.put(
   '/:id',
   upload.single('profileImage'),
   validateRequest,
-  authorize('HR', 'ADMIN'),
+  authorize('HR'),
   userController.update,
 );
 
 // Admin operations: Delete user
 userRoutes.delete(
   '/:id',
-  authorize('ADMIN'),
+  authorize('HR'),
   userController.remove,
 );

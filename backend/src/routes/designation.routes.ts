@@ -10,13 +10,13 @@ designationRoutes.use(authenticate);
 
 designationRoutes.get(
   '/',
-  authorize('USER', 'HR', 'HOD', 'IC', 'VC', 'REGISTRAR', 'DIRECTOR_ACCOUNTS', 'ADMIN'),
+  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'Registrar'),
   designationController.getAll,
 );
 
 designationRoutes.get(
   '/:id',
-  authorize('USER', 'HR', 'HOD', 'IC', 'VC', 'REGISTRAR', 'DIRECTOR_ACCOUNTS', 'ADMIN'),
+  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'Registrar'),
   designationController.getOne,
 );
 
@@ -29,20 +29,20 @@ designationRoutes.post(
     body('status').notEmpty().withMessage('Status is required'),
   ],
   validateRequest,
-  authorize('HR', 'ADMIN'),
+  authorize('HR'),
   designationController.create,
 );
 
 designationRoutes.put(
   '/:id',
   validateRequest,
-  authorize('HR', 'ADMIN'),
+  authorize('HR'),
   designationController.update,
 );
 
 designationRoutes.delete(
   '/:id',
-  authorize('ADMIN'),
+  authorize('HR'),
   designationController.remove,
 );
 

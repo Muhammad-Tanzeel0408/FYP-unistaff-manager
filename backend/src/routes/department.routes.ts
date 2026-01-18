@@ -10,13 +10,13 @@ departmentRoutes.use(authenticate);
 
 departmentRoutes.get(
   '/',
-  authorize('USER', 'HR', 'HOD', 'IC', 'VC', 'REGISTRAR', 'DIRECTOR_ACCOUNTS', 'ADMIN'),
+  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'Registrar'),
   departmentController.getAll,
 );
 
 departmentRoutes.get(
   '/:id',
-  authorize('USER', 'HR', 'HOD', 'IC', 'VC', 'REGISTRAR', 'DIRECTOR_ACCOUNTS', 'ADMIN'),
+  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'Registrar'),
   departmentController.getOne,
 );
 
@@ -24,20 +24,20 @@ departmentRoutes.post(
   '/',
   [body('name').notEmpty().withMessage('Name is required')],
   validateRequest,
-  authorize('HR', 'ADMIN'),
+  authorize('HR'),
   departmentController.create,
 );
 
 departmentRoutes.put(
   '/:id',
   validateRequest,
-  authorize('HR', 'ADMIN'),
+  authorize('HR'),
   departmentController.update,
 );
 
 departmentRoutes.delete(
   '/:id',
-  authorize('ADMIN'),
+  authorize('HR'),
   departmentController.remove,
 );
 

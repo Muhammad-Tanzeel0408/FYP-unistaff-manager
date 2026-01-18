@@ -13,6 +13,8 @@ class LeaveHistoryScreen extends StatefulWidget {
 class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
   bool _isLoading = true;
   List<Leave> _leaves = [];
+  Map<String, dynamic>? _leaveBalance;
+  Map<String, dynamic>? _leaveStats;
 
   @override
   void initState() {
@@ -23,9 +25,18 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
   Future<void> _loadLeaves() async {
     try {
       final apiService = ApiService();
-      final leaves = await apiService.getLeaves();
+      
+      // Load all data concurrently
+      final results = await Future.wait([
+        apiService.getLeaves(),
+        apiService.getLeaveBalance(),
+        apiService.getLeaveStats(),
+      ]);
+      
       setState(() {
-        _leaves = leaves;
+        _leaves = results[0] as List<Leave>;
+        _leaveBalance = results[1] as Map<String, dynamic>;
+        _leaveStats = results[2] as Map<String, dynamic>;
         _isLoading = false;
       });
     } catch (e) {
@@ -60,54 +71,166 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _leaves.isEmpty
-              ? const Center(child: Text('No leave applications'))
-              : RefreshIndicator(
-                  onRefresh: _loadLeaves,
-                  child: ListView.builder(
-                    itemCount: _leaves.length,
-                    itemBuilder: (context, index) {
-                      final leave = _leaves[index];
-                      return Card(
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
+          : Column(
+              children: [
+                // Overview Cards
+                Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _buildOverviewCard(
+                          'Leave Balance',
+                          '${_leaveBalance?['summary']?['remainingDays'] ?? 0}',
+                          'Days Remaining',
+                          Colors.green,
+                          Icons.calendar_today,
                         ),
-                        child: ExpansionTile(
-                          title: Text(leave.type),
-                          subtitle: Text(
-                            '${DateFormat('dd MMM yyyy').format(leave.fromDate)} - ${DateFormat('dd MMM yyyy').format(leave.toDate)}',
-                          ),
-                          trailing: Chip(
-                            label: Text(leave.status.toUpperCase()),
-                            backgroundColor: _getStatusColor(leave.status),
-                            labelStyle: const TextStyle(color: Colors.white),
-                          ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _buildOverviewCard(
+                          'Consumed Leaves',
+                          '${_leaveBalance?['summary']?['consumedDays'] ?? 0}',
+                          'Days Used',
+                          Colors.orange,
+                          Icons.event_busy,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // Additional stats row
+                if (_leaveBalance?['summary']?['pendingDays'] != null && 
+                    _leaveBalance!['summary']['pendingDays'] > 0)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                    child: Card(
+                      color: Colors.blue.shade50,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12.0),
+                        child: Row(
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.all(16.0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _buildInfoRow('Days', '${leave.days} days'),
-                                  _buildInfoRow('Reason', leave.reason),
-                                  if (leave.reviewComments != null)
-                                    _buildInfoRow('Review Comments', leave.reviewComments!),
-                                  if (leave.createdAt != null)
-                                    _buildInfoRow(
-                                      'Applied on',
-                                      DateFormat('dd MMM yyyy HH:mm')
-                                          .format(leave.createdAt!),
-                                    ),
-                                ],
+                            Icon(Icons.pending_actions, color: Colors.blue, size: 20),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Pending Approval: ${_leaveBalance!['summary']['pendingDays']} days',
+                              style: TextStyle(
+                                color: Colors.blue.shade700,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ],
                         ),
-                      );
-                    },
+                      ),
+                    ),
+                  ),
+                // Leave History List
+                Expanded(
+                  child: _leaves.isEmpty
+                      ? const Center(child: Text('No leave applications'))
+                      : RefreshIndicator(
+                          onRefresh: _loadLeaves,
+                          child: ListView.builder(
+                            itemCount: _leaves.length,
+                            itemBuilder: (context, index) {
+                              final leave = _leaves[index];
+                              return Card(
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 8,
+                                ),
+                                child: ExpansionTile(
+                                  title: Text(leave.type),
+                                  subtitle: Text(
+                                    '${DateFormat('dd MMM yyyy').format(leave.fromDate)} - ${DateFormat('dd MMM yyyy').format(leave.toDate)}',
+                                  ),
+                                  trailing: Chip(
+                                    label: Text(leave.status.toUpperCase()),
+                                    backgroundColor: _getStatusColor(leave.status),
+                                    labelStyle: const TextStyle(color: Colors.white),
+                                  ),
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.all(16.0),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          _buildInfoRow('Days', '${leave.days} days'),
+                                          _buildInfoRow('Reason', leave.reason),
+                                          if (leave.reviewComments != null)
+                                            _buildInfoRow('Review Comments', leave.reviewComments!),
+                                          if (leave.createdAt != null)
+                                            _buildInfoRow(
+                                              'Applied on',
+                                              DateFormat('dd MMM yyyy HH:mm')
+                                                  .format(leave.createdAt!),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildOverviewCard(
+    String title,
+    String value,
+    String subtitle,
+    Color color,
+    IconData icon,
+  ) {
+    return Card(
+      elevation: 4,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: color, size: 24),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.grey,
+                    ),
                   ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                fontSize: 12,
+                color: Colors.grey,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
