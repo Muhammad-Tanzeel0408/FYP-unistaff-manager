@@ -17,7 +17,7 @@ class Permissions {
       case 'manage_employees':
       case 'manage_departments':
       case 'manage_designations':
-      case 'manage_salaries':
+      case 'payroll':
         return userRole == 'HR';
       
       default:
@@ -37,7 +37,7 @@ class Permissions {
       'manage_employees',
       'manage_departments',
       'manage_designations',
-      'manage_salaries',
+      'payroll',
     ];
 
     return allModules.where((module) => canAccessModule(userRole, module)).toList();
@@ -65,8 +65,8 @@ class Permissions {
         return 'Manage Departments';
       case 'manage_designations':
         return 'Manage Designations';
-      case 'manage_salaries':
-        return 'Manage Salaries';
+      case 'payroll':
+        return 'Payroll';
       default:
         return module;
     }
@@ -94,8 +94,8 @@ class Permissions {
         return 'business';
       case 'manage_designations':
         return 'work';
-      case 'manage_salaries':
-        return 'attach_money';
+      case 'payroll':
+        return 'payments';
       default:
         return 'folder';
     }

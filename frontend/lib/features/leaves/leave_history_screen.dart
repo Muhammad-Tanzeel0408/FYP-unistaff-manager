@@ -16,6 +16,14 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
   Map<String, dynamic>? _leaveBalance;
   Map<String, dynamic>? _leaveStats;
 
+  // Dummy data for leave balance table
+  final List<Map<String, dynamic>> _leaveBalanceData = [
+    {'type': 'Casual Leaves', 'total': 20, 'consumed': 5, 'remaining': 15},
+    {'type': 'Sick Leaves', 'total': 20, 'consumed': 3, 'remaining': 17},
+    {'type': 'Earned Leaves', 'total': 15, 'consumed': 2, 'remaining': 13},
+    {'type': 'Maternity/Paternity Leaves', 'total': 10, 'consumed': 0, 'remaining': 10},
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -73,58 +81,112 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
-                // Overview Cards
+                // Leave Balance Table
                 Padding(
                   padding: const EdgeInsets.all(16.0),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _buildOverviewCard(
-                          'Leave Balance',
-                          '${_leaveBalance?['summary']?['remainingDays'] ?? 0}',
-                          'Days Remaining',
-                          Colors.green,
-                          Icons.calendar_today,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: _buildOverviewCard(
-                          'Consumed Leaves',
-                          '${_leaveBalance?['summary']?['consumedDays'] ?? 0}',
-                          'Days Used',
-                          Colors.orange,
-                          Icons.event_busy,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Additional stats row
-                if (_leaveBalance?['summary']?['pendingDays'] != null && 
-                    _leaveBalance!['summary']['pendingDays'] > 0)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    child: Card(
-                      color: Colors.blue.shade50,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12.0),
-                        child: Row(
-                          children: [
-                            Icon(Icons.pending_actions, color: Colors.blue, size: 20),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Pending Approval: ${_leaveBalance!['summary']['pendingDays']} days',
-                              style: TextStyle(
-                                color: Colors.blue.shade700,
-                                fontWeight: FontWeight.w500,
-                              ),
+                  child: Card(
+                    elevation: 4,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Leave Balance',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(height: 16),
+                          Table(
+                            border: TableBorder.all(
+                              color: Colors.grey.shade300,
+                              width: 1,
+                            ),
+                            columnWidths: const {
+                              0: FlexColumnWidth(2),
+                              1: FlexColumnWidth(1),
+                              2: FlexColumnWidth(1),
+                              3: FlexColumnWidth(1),
+                            },
+                            children: [
+                              TableRow(
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.shade200,
+                                ),
+                                children: const [
+                                  Padding(
+                                    padding: EdgeInsets.all(12.0),
+                                    child: Text(
+                                      'Leave Type',
+                                      style: TextStyle(fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: EdgeInsets.all(12.0),
+                                    child: Text(
+                                      'Total',
+                                      style: TextStyle(fontWeight: FontWeight.bold),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: EdgeInsets.all(12.0),
+                                    child: Text(
+                                      'Consumed',
+                                      style: TextStyle(fontWeight: FontWeight.bold),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: EdgeInsets.all(12.0),
+                                    child: Text(
+                                      'Remaining',
+                                      style: TextStyle(fontWeight: FontWeight.bold),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              ..._leaveBalanceData.map((data) => TableRow(
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.all(12.0),
+                                    child: Text(data['type']),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(12.0),
+                                    child: Text(
+                                      '${data['total']}',
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(12.0),
+                                    child: Text(
+                                      '${data['consumed']}',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(color: Colors.orange.shade700),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(12.0),
+                                    child: Text(
+                                      '${data['remaining']}',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(color: Colors.green.shade700),
+                                    ),
+                                  ),
+                                ],
+                              )),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ),
+                ),
                 // Leave History List
                 Expanded(
                   child: _leaves.isEmpty

@@ -25,7 +25,7 @@ describe('Employee API', () => {
     adminToken = jwt.sign(
       { sub: adminUser.id, role: 'ADMIN' },
       process.env.JWT_ACCESS_TOKEN_SECRET || 'test-secret',
-      { expiresIn: process.env.JWT_ACCESS_TOKEN_EXPIRES || '15m' },
+      { expiresIn: process.env.JWT_ACCESS_TOKEN_EXPIRES || '30d' },
     );
   });
 

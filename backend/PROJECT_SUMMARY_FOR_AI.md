@@ -110,7 +110,7 @@ backend/
 
 ### 1. Authentication & Authorization
 - **Supabase Auth Integration**: Users authenticate via Supabase
-- **JWT Tokens**: Access tokens (15m) and refresh tokens (7d)
+- **JWT Tokens**: Access tokens (30d) and refresh tokens (7d)
 - **OTP-Based Password Reset**: 
   - User requests reset → receives 6-digit OTP via email (expires 10 min)
   - Verifies OTP → receives reset token (expires 15 min)
@@ -220,7 +220,7 @@ BACKEND_URL=http://localhost:3000
 # JWT
 JWT_ACCESS_TOKEN_SECRET=your-secret
 JWT_REFRESH_TOKEN_SECRET=your-secret
-JWT_ACCESS_TOKEN_EXPIRES=15m
+JWT_ACCESS_TOKEN_EXPIRES=30d
 JWT_REFRESH_TOKEN_EXPIRES=7d
 
 # Supabase

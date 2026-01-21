@@ -16,7 +16,7 @@ import 'features/notifications/notifications_screen.dart';
 import 'features/employees/employees_screen.dart';
 import 'features/departments/departments_screen.dart';
 import 'features/designations/designations_screen.dart';
-import 'features/salary/manage_salaries_screen.dart';
+import 'features/payroll/payroll_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authProvider);
@@ -108,8 +108,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const DesignationsScreen(),
       ),
       GoRoute(
-        path: '/manage-salaries',
-        builder: (context, state) => const ManageSalariesScreen(),
+        path: '/payroll',
+        builder: (context, state) => const PayrollScreen(),
       ),
     ],
   );

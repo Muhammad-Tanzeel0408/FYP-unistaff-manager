@@ -91,8 +91,8 @@ class HomeScreen extends ConsumerWidget {
       case 'manage_designations':
         context.push('/designations');
         break;
-      case 'manage_salaries':
-        context.push('/manage-salaries');
+      case 'payroll':
+        context.push('/payroll');
         break;
     }
   }
@@ -129,8 +129,8 @@ class _ModuleCard extends StatelessWidget {
         return Icons.business;
       case 'manage_designations':
         return Icons.work;
-      case 'manage_salaries':
-        return Icons.attach_money;
+      case 'payroll':
+        return Icons.payments;
       default:
         return Icons.folder;
     }

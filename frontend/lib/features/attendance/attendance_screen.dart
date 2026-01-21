@@ -23,27 +23,66 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   }
 
   Future<void> _loadAttendance() async {
-    try {
-      final user = ref.read(authProvider).user;
-      if (user == null) return;
+    // Simulate loading delay
+    await Future.delayed(const Duration(milliseconds: 500));
 
-      final apiService = ApiService();
-      final attendance = await apiService.getAttendance(user.id);
-      setState(() {
-        _attendanceList = attendance;
-        _isLoading = false;
-      });
-    } catch (e) {
-      setState(() => _isLoading = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error loading attendance: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
+    // Generate dummy attendance data
+    final now = DateTime.now();
+    final dummyAttendance = [
+      Attendance(
+        id: '1',
+        employeeId: 'emp001',
+        date: now,
+        checkIn: DateTime(now.year, now.month, now.day, 8, 30),
+        checkOut: DateTime(now.year, now.month, now.day, 17, 15),
+        status: 'present',
+      ),
+      Attendance(
+        id: '2',
+        employeeId: 'emp001',
+        date: now.subtract(const Duration(days: 1)),
+        checkIn: DateTime(now.year, now.month, now.day - 1, 9, 15),
+        checkOut: DateTime(now.year, now.month, now.day - 1, 17, 30),
+        status: 'late',
+      ),
+      Attendance(
+        id: '3',
+        employeeId: 'emp001',
+        date: now.subtract(const Duration(days: 2)),
+        checkIn: DateTime(now.year, now.month, now.day - 2, 8, 0),
+        checkOut: DateTime(now.year, now.month, now.day - 2, 16, 45),
+        status: 'present',
+      ),
+      Attendance(
+        id: '4',
+        employeeId: 'emp001',
+        date: now.subtract(const Duration(days: 3)),
+        checkIn: null,
+        checkOut: null,
+        status: 'absent',
+      ),
+      Attendance(
+        id: '5',
+        employeeId: 'emp001',
+        date: now.subtract(const Duration(days: 4)),
+        checkIn: DateTime(now.year, now.month, now.day - 4, 8, 45),
+        checkOut: DateTime(now.year, now.month, now.day - 4, 17, 0),
+        status: 'present',
+      ),
+      Attendance(
+        id: '6',
+        employeeId: 'emp001',
+        date: now.subtract(const Duration(days: 5)),
+        checkIn: DateTime(now.year, now.month, now.day - 5, 8, 20),
+        checkOut: DateTime(now.year, now.month, now.day - 5, 17, 30),
+        status: 'present',
+      ),
+    ];
+
+    setState(() {
+      _attendanceList = dummyAttendance;
+      _isLoading = false;
+    });
   }
 
   @override
