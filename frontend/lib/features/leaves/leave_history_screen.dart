@@ -15,14 +15,47 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
   List<Leave> _leaves = [];
   Map<String, dynamic>? _leaveBalance;
   Map<String, dynamic>? _leaveStats;
+  String _selectedFilter = 'All';
 
-  // Dummy data for leave balance table
-  final List<Map<String, dynamic>> _leaveBalanceData = [
-    {'type': 'Casual Leaves', 'total': 20, 'consumed': 5, 'remaining': 15},
-    {'type': 'Sick Leaves', 'total': 20, 'consumed': 3, 'remaining': 17},
-    {'type': 'Earned Leaves', 'total': 15, 'consumed': 2, 'remaining': 13},
-    {'type': 'Maternity/Paternity Leaves', 'total': 10, 'consumed': 0, 'remaining': 10},
-  ];
+  List<Leave> get _filteredLeaves {
+    if (_selectedFilter == 'All') return _leaves;
+    
+    final now = DateTime.now();
+    DateTime cutoffDate;
+    
+    switch (_selectedFilter) {
+      case 'Past 3 Days':
+        cutoffDate = now.subtract(const Duration(days: 3));
+        break;
+      case 'Past Week':
+        cutoffDate = now.subtract(const Duration(days: 7));
+        break;
+      case 'Past Month':
+        cutoffDate = now.subtract(const Duration(days: 30));
+        break;
+      default:
+        return _leaves;
+    }
+    
+    return _leaves.where((leave) => leave.fromDate.isAfter(cutoffDate)).toList();
+  }
+
+  List<Map<String, dynamic>> get _leaveBalanceData {
+    if (_leaveStats == null || _leaveStats!['leaveTypeStats'] == null) {
+      return [];
+    }
+    final leaveTypeStats = _leaveStats!['leaveTypeStats'] as List<dynamic>;
+    return leaveTypeStats.map((stat) {
+      final leaveType = stat['leaveType'] as Map<String, dynamic>;
+      final statistics = stat['statistics'] as Map<String, dynamic>;
+      return {
+        'type': leaveType['name'],
+        'total': statistics['totalAllowedDays'],
+        'consumed': statistics['consumedDays'],
+        'remaining': statistics['remainingDays'],
+      };
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -79,167 +112,213 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                // Leave Balance Table
-                Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Card(
-                    elevation: 4,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Leave Balance',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Table(
-                            border: TableBorder.all(
-                              color: Colors.grey.shade300,
-                              width: 1,
-                            ),
-                            columnWidths: const {
-                              0: FlexColumnWidth(2),
-                              1: FlexColumnWidth(1),
-                              2: FlexColumnWidth(1),
-                              3: FlexColumnWidth(1),
-                            },
-                            children: [
-                              TableRow(
-                                decoration: BoxDecoration(
-                                  color: Colors.grey.shade200,
-                                ),
-                                children: const [
-                                  Padding(
-                                    padding: EdgeInsets.all(12.0),
-                                    child: Text(
-                                      'Leave Type',
-                                      style: TextStyle(fontWeight: FontWeight.bold),
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: EdgeInsets.all(12.0),
-                                    child: Text(
-                                      'Total',
-                                      style: TextStyle(fontWeight: FontWeight.bold),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: EdgeInsets.all(12.0),
-                                    child: Text(
-                                      'Consumed',
-                                      style: TextStyle(fontWeight: FontWeight.bold),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: EdgeInsets.all(12.0),
-                                    child: Text(
-                                      'Remaining',
-                                      style: TextStyle(fontWeight: FontWeight.bold),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                ],
+          : SingleChildScrollView(
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Leave Balance Table
+                  Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Card(
+                      elevation: 4,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Leave Balance',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
                               ),
-                              ..._leaveBalanceData.map((data) => TableRow(
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.all(12.0),
-                                    child: Text(data['type']),
+                            ),
+                            const SizedBox(height: 16),
+                            Table(
+                              border: TableBorder.all(
+                                color: Colors.grey.shade300,
+                                width: 1,
+                              ),
+                              columnWidths: const {
+                                0: FlexColumnWidth(2),
+                                1: FlexColumnWidth(1),
+                                2: FlexColumnWidth(1),
+                                3: FlexColumnWidth(1),
+                              },
+                              children: [
+                                TableRow(
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.shade200,
                                   ),
-                                  Padding(
-                                    padding: const EdgeInsets.all(12.0),
-                                    child: Text(
-                                      '${data['total']}',
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.all(12.0),
-                                    child: Text(
-                                      '${data['consumed']}',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(color: Colors.orange.shade700),
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.all(12.0),
-                                    child: Text(
-                                      '${data['remaining']}',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(color: Colors.green.shade700),
-                                    ),
-                                  ),
-                                ],
-                              )),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                // Leave History List
-                Expanded(
-                  child: _leaves.isEmpty
-                      ? const Center(child: Text('No leave applications'))
-                      : RefreshIndicator(
-                          onRefresh: _loadLeaves,
-                          child: ListView.builder(
-                            itemCount: _leaves.length,
-                            itemBuilder: (context, index) {
-                              final leave = _leaves[index];
-                              return Card(
-                                margin: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 8,
-                                ),
-                                child: ExpansionTile(
-                                  title: Text(leave.type),
-                                  subtitle: Text(
-                                    '${DateFormat('dd MMM yyyy').format(leave.fromDate)} - ${DateFormat('dd MMM yyyy').format(leave.toDate)}',
-                                  ),
-                                  trailing: Chip(
-                                    label: Text(leave.status.toUpperCase()),
-                                    backgroundColor: _getStatusColor(leave.status),
-                                    labelStyle: const TextStyle(color: Colors.white),
-                                  ),
-                                  children: [
+                                  children: const [
                                     Padding(
-                                      padding: const EdgeInsets.all(16.0),
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          _buildInfoRow('Days', '${leave.days} days'),
-                                          _buildInfoRow('Reason', leave.reason),
-                                          if (leave.reviewComments != null)
-                                            _buildInfoRow('Review Comments', leave.reviewComments!),
-                                          if (leave.createdAt != null)
-                                            _buildInfoRow(
-                                              'Applied on',
-                                              DateFormat('dd MMM yyyy HH:mm')
-                                                  .format(leave.createdAt!),
-                                            ),
-                                        ],
+                                      padding: EdgeInsets.all(12.0),
+                                      child: Text(
+                                        'Leave Type',
+                                        style: TextStyle(fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: EdgeInsets.all(12.0),
+                                      child: Text(
+                                        'Total',
+                                        style: TextStyle(fontWeight: FontWeight.bold),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: EdgeInsets.all(12.0),
+                                      child: Text(
+                                        'Consumed',
+                                        style: TextStyle(fontWeight: FontWeight.bold),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: EdgeInsets.all(12.0),
+                                      child: Text(
+                                        'Remaining',
+                                        style: TextStyle(fontWeight: FontWeight.bold),
+                                        textAlign: TextAlign.center,
                                       ),
                                     ),
                                   ],
                                 ),
-                              );
-                            },
+                                if (_leaveBalanceData.isEmpty)
+                                  const TableRow(
+                                    children: [
+                                      Padding(
+                                        padding: EdgeInsets.all(12.0),
+                                        child: Text('No data available', style: TextStyle(color: Colors.grey)),
+                                      ),
+                                      SizedBox(),
+                                      SizedBox(),
+                                      SizedBox(),
+                                    ],
+                                  )
+                                else
+                                  ..._leaveBalanceData.map((data) => TableRow(
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.all(12.0),
+                                        child: Text(data['type']),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.all(12.0),
+                                        child: Text(
+                                          '${data['total']}',
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.all(12.0),
+                                        child: Text(
+                                          '${data['consumed']}',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(color: Colors.orange.shade700),
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.all(12.0),
+                                        child: Text(
+                                          '${data['remaining']}',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(color: Colors.green.shade700),
+                                        ),
+                                      ),
+                                    ],
+                                  )),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Leave History Header with Filter
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Leaves',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                ),
-              ],
-            ),
+                        DropdownButton<String>(
+                          value: _selectedFilter,
+                          items: ['All', 'Past 3 Days', 'Past Week', 'Past Month']
+                              .map((filter) => DropdownMenuItem(
+                                    value: filter,
+                                    child: Text(filter),
+                                  ))
+                              .toList(),
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _selectedFilter = value);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Leave History List
+                  _filteredLeaves.isEmpty
+                      ? const Padding(
+                          padding: EdgeInsets.all(32.0),
+                          child: Center(child: Text('No leave applications')),
+                        )
+                      : ListView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: _filteredLeaves.length,
+                          itemBuilder: (context, index) {
+                                final leave = _filteredLeaves[index];
+                                return Card(
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 8,
+                                  ),
+                                  child: ExpansionTile(
+                                    title: Text(leave.type),
+                                    subtitle: Text(
+                                      '${DateFormat('dd MMM yyyy').format(leave.fromDate)} - ${DateFormat('dd MMM yyyy').format(leave.toDate)}',
+                                    ),
+                                    trailing: Chip(
+                                      label: Text(leave.status.toUpperCase()),
+                                      backgroundColor: _getStatusColor(leave.status),
+                                      labelStyle: const TextStyle(color: Colors.white),
+                                    ),
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.all(16.0),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            _buildInfoRow('Days', '${leave.days} days'),
+                                            _buildInfoRow('Reason', leave.reason),
+                                            if (leave.reviewComments != null)
+                                              _buildInfoRow('Review Comments', leave.reviewComments!),
+                                            if (leave.createdAt != null)
+                                              _buildInfoRow(
+                                                'Applied on',
+                                                DateFormat('dd MMM yyyy HH:mm')
+                                                    .format(leave.createdAt!),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                ],
+              ),
+          ),
     );
   }
 
