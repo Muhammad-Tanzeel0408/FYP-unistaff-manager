@@ -1,10 +1,48 @@
 import { Request, Response, NextFunction } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Role } from '@prisma/client';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { AppError } from '../middleware/errorHandler';
 import { getSupabaseClient, uploadFile } from '../utils/supabase.util';
 
 const prisma = new PrismaClient();
+
+// Roles that can only have one user in the entire system (subset of Role enum)
+const SINGLETON_ROLES: Role[] = [Role.IC, Role.VC, Role.DirectorAccounts];
+
+const validateRoleUniqueness = async (
+  role: Role,
+  departmentId: number,
+  excludeUserId?: number,
+): Promise<void> => {
+  // Check HOD uniqueness per department
+  if (role === Role.HOD) {
+    const existingHOD = await prisma.user.findFirst({
+      where: {
+        role: Role.HOD,
+        departmentId,
+        status: 'Active',
+        ...(excludeUserId && { id: { not: excludeUserId } }),
+      },
+    });
+    if (existingHOD) {
+      throw new AppError(`A HOD already exists for this department (User ID: ${existingHOD.id})`, 400);
+    }
+  }
+
+  // Check singleton roles (IC, VC, DirectorAccounts) - only one in the system
+  if (SINGLETON_ROLES.includes(role)) {
+    const existingUser = await prisma.user.findFirst({
+      where: {
+        role,
+        status: 'Active',
+        ...(excludeUserId && { id: { not: excludeUserId } }),
+      },
+    });
+    if (existingUser) {
+      throw new AppError(`A ${role} already exists in the system (User ID: ${existingUser.id})`, 400);
+    }
+  }
+};
 
 // Self-service: Get own profile
 export const getMe = async (
@@ -82,6 +120,15 @@ export const update = async (
       }
 
       profileImagePath = storagePath;
+    }
+
+    // Validate role uniqueness constraints for admin updates
+    if (isAdminUpdate && (updateData.role || updateData.departmentId)) {
+      const newRole = (updateData.role || user.role) as Role;
+      const newDepartmentId = updateData.departmentId 
+        ? parseInt(updateData.departmentId) 
+        : user.departmentId;
+      await validateRoleUniqueness(newRole, newDepartmentId, targetUserId);
     }
 
     await prisma.$transaction(async (tx: PrismaClient) => {
@@ -323,6 +370,9 @@ export const create = async (
     if (!email || !password) {
       return next(new AppError('Email and password are required', 400));
     }
+
+    // Validate role uniqueness constraints
+    await validateRoleUniqueness(role as Role, parseInt(departmentId));
 
     // Create user in Supabase Auth first
     const supabase = getSupabaseClient();

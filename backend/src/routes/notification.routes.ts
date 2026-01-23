@@ -17,7 +17,7 @@ notificationRoutes.post(
   '/mark-read',
   [body('ids').isArray().withMessage('ids must be an array')],
   validateRequest,
-  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
   notificationController.markAsRead,
 );
 
@@ -28,7 +28,7 @@ notificationRoutes.post(
     body('body').notEmpty().withMessage('Body is required'),
   ],
   validateRequest,
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   notificationController.send,
 );
 

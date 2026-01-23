@@ -32,45 +32,45 @@ leaveRoutes.get(
     query('offset').optional().isInt({ min: 0 }),
   ],
   validateRequest,
-  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
   leaveController.getAll,
 );
 
 // Specific routes must come BEFORE parameterized routes
 leaveRoutes.get(
   '/types',
-  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
   leaveController.getLeaveTypes,
 );
 
 leaveRoutes.get(
   '/policies',
-  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
   leaveController.getLeavePolicies,
 );
 
 leaveRoutes.get(
   '/getLeaveStats',
-  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
   leaveController.getLeaveStats,
 );
 
 leaveRoutes.get(
   '/getLeaveBalance',
-  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
   leaveController.getLeaveBalance,
 );
 
 // Parameterized routes must come AFTER specific routes
 leaveRoutes.get(
   '/:id',
-  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
   leaveController.getOne,
 );
 
 leaveRoutes.put(
   '/:id/approve',
-  authorize('HR', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
   leaveController.approve,
 );
 
@@ -78,7 +78,7 @@ leaveRoutes.put(
   '/:id/reject',
   [body('reviewComments').notEmpty().withMessage('Review comments are required for rejection')],
   validateRequest,
-  authorize('HR', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
   leaveController.reject,
 );
 

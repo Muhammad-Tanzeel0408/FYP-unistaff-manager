@@ -53,8 +53,8 @@ export const send = async (
   try {
     const { title, body, userIds } = req.body;
 
-    if (req.user!.role !== 'HR') {
-      return next(new AppError('Only HR can send notifications', 403));
+    if (req.user!.role !== 'DirectorAccounts') {
+      return next(new AppError('Only DirectorAccounts can send notifications', 403));
     }
 
     if (userIds && userIds.length > 0) {

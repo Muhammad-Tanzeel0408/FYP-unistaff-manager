@@ -10,18 +10,18 @@ const prisma = new PrismaClient();
 const getApprovalFlow = (role: string): string[] => {
   switch (role) {
     case 'Teacher':
-      return ['HOD', 'IC', 'VC', 'HR'];
+      return ['HOD', 'IC', 'VC', 'DirectorAccounts'];
     case 'HOD':
     case 'Registrar':
-      return ['IC', 'VC', 'HR'];
+      return ['IC', 'VC', 'DirectorAccounts'];
     case 'IC':
     case 'VC':
-      return ['HR'];
-    case 'HR':
-      return []; // HR doesn't need approval
+      return ['DirectorAccounts'];
+    case 'DirectorAccounts':
+      return []; // DirectorAccounts doesn't need approval
     default:
       // Administrative Staff (anyone not in the above categories)
-      return ['HOD', 'Registrar', 'IC', 'VC', 'HR'];
+      return ['HOD', 'Registrar', 'IC', 'VC', 'DirectorAccounts'];
   }
 };
 

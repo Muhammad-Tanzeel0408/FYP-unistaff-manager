@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../services/api_service.dart';
 import '../../models/salary_master.dart';
+import '../../models/grade.dart';
+import '../../models/employee.dart';
 import '../../widgets/custom_text_field.dart';
 
 class ManageSalariesScreen extends StatefulWidget {
@@ -14,6 +16,8 @@ class ManageSalariesScreen extends StatefulWidget {
 class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
   bool _isLoading = true;
   List<SalaryMaster> _salaries = [];
+  List<Grade> _grades = [];
+  List<Employee> _users = [];
 
   @override
   void initState() {
@@ -24,9 +28,15 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
   Future<void> _loadData() async {
     try {
       final apiService = ApiService();
-      final salaries = await apiService.getSalaryMasters();
+      final results = await Future.wait([
+        apiService.getSalaryMasters(),
+        apiService.getGrades(),
+        apiService.getUsers(),
+      ]);
       setState(() {
-        _salaries = salaries;
+        _salaries = results[0] as List<SalaryMaster>;
+        _grades = results[1] as List<Grade>;
+        _users = results[2] as List<Employee>;
         _isLoading = false;
       });
     } catch (e) {
@@ -43,25 +53,27 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
   }
 
   Future<void> _showAddEditDialog({SalaryMaster? salary}) async {
-    final gradeController = TextEditingController(text: salary?.grade ?? '');
+    int? selectedGradeId = salary?.gradeId;
+    int? selectedUserId = salary?.userId;
     final basicController = TextEditingController(
-        text: salary?.basic.toString() ?? '');
-    final deductionsController =
-        TextEditingController(text: salary?.deductions.toString() ?? '');
+      text: salary?.basic.toString() ?? '',
+    );
     DateTime selectedDate = salary?.effectiveAt ?? DateTime.now();
     bool isActive = salary?.isActive ?? true;
-    
+
     // Allowances list - populate from existing salary if editing
     List<Map<String, dynamic>> allowances = [
       {'name': 'House Rent Allowance', 'amount': 0.0, 'isPercentage': false},
       {'name': 'Medical Allowance', 'amount': 0.0, 'isPercentage': false},
       {'name': 'Transport Allowance', 'amount': 0.0, 'isPercentage': false},
     ];
-    
+
     // If editing, populate with existing allowances
     if (salary?.allowances != null) {
       for (var existingAllowance in salary!.allowances!) {
-        final index = allowances.indexWhere((a) => a['name'] == existingAllowance.name);
+        final index = allowances.indexWhere(
+          (a) => a['name'] == existingAllowance.name,
+        );
         if (index != -1) {
           allowances[index]['amount'] = existingAllowance.amount;
           allowances[index]['isPercentage'] = existingAllowance.isPercentage;
@@ -73,18 +85,58 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(salary == null ? 'Add Salary Master' : 'Edit Salary Master'),
+          title: Text(
+            salary == null ? 'Add Salary Structure' : 'Edit Salary Structure',
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CustomTextField(
-                  label: 'Grade (e.g., BPS-21)',
-                  controller: gradeController,
+                // Grade dropdown
+                DropdownButtonFormField<int>(
+                  decoration: const InputDecoration(
+                    labelText: 'Grade (e.g., BPS-21)',
+                    border: OutlineInputBorder(),
+                  ),
+                  value: selectedGradeId,
+                  items: _grades.map((grade) {
+                    return DropdownMenuItem<int>(
+                      value: grade.id,
+                      child: Text(grade.name),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    setDialogState(() => selectedGradeId = value);
+                  },
+                ),
+                const SizedBox(height: 16),
+                // User dropdown (optional - null for grade-based template)
+                DropdownButtonFormField<int?>(
+                  decoration: const InputDecoration(
+                    labelText:
+                        'User (Optional - leave empty for grade template)',
+                    border: OutlineInputBorder(),
+                  ),
+                  value: selectedUserId,
+                  items: [
+                    const DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text('None (Grade-based template)'),
+                    ),
+                    ..._users.map((user) {
+                      return DropdownMenuItem<int?>(
+                        value: int.tryParse(user.id),
+                        child: Text(user.name),
+                      );
+                    }),
+                  ],
+                  onChanged: (value) {
+                    setDialogState(() => selectedUserId = value);
+                  },
                 ),
                 const SizedBox(height: 16),
                 CustomTextField(
-                  label: 'Basic',
+                  label: 'Basic Salary',
                   controller: basicController,
                   keyboardType: TextInputType.number,
                 ),
@@ -102,10 +154,7 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
                     padding: const EdgeInsets.only(bottom: 8.0),
                     child: Row(
                       children: [
-                        Expanded(
-                          flex: 2,
-                          child: Text(allowance['name']),
-                        ),
+                        Expanded(flex: 2, child: Text(allowance['name'])),
                         Expanded(
                           child: TextFormField(
                             initialValue: allowance['amount'].toString(),
@@ -115,7 +164,8 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
                               isDense: true,
                             ),
                             onChanged: (value) {
-                              allowances[index]['amount'] = double.tryParse(value) ?? 0.0;
+                              allowances[index]['amount'] =
+                                  double.tryParse(value) ?? 0.0;
                             },
                           ),
                         ),
@@ -123,11 +173,15 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
                         SizedBox(
                           width: 60,
                           child: CheckboxListTile(
-                            title: const Text('%', style: TextStyle(fontSize: 12)),
+                            title: const Text(
+                              '%',
+                              style: TextStyle(fontSize: 12),
+                            ),
                             value: allowance['isPercentage'],
                             onChanged: (value) {
                               setDialogState(() {
-                                allowances[index]['isPercentage'] = value ?? false;
+                                allowances[index]['isPercentage'] =
+                                    value ?? false;
                               });
                             },
                             dense: true,
@@ -138,12 +192,6 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
                     ),
                   );
                 }).toList(),
-                const SizedBox(height: 16),
-                CustomTextField(
-                  label: 'Deductions',
-                  controller: deductionsController,
-                  keyboardType: TextInputType.number,
-                ),
                 const SizedBox(height: 16),
                 InkWell(
                   onTap: () async {
@@ -184,11 +232,10 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
             ),
             ElevatedButton(
               onPressed: () async {
-                if (gradeController.text.isEmpty ||
-                    basicController.text.isEmpty) {
+                if (selectedGradeId == null || basicController.text.isEmpty) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Grade and basic are required'),
+                      content: Text('Grade and basic salary are required'),
                       backgroundColor: Colors.red,
                     ),
                   );
@@ -198,7 +245,6 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
                 try {
                   final apiService = ApiService();
                   final basic = double.tryParse(basicController.text);
-                  final deductions = double.tryParse(deductionsController.text) ?? 0.0;
 
                   if (basic == null) {
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -216,9 +262,9 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
                       .toList();
 
                   final data = {
-                    'grade': gradeController.text.trim(),
+                    'gradeId': selectedGradeId,
+                    'userId': selectedUserId,
                     'basic': basic,
-                    'deductions': deductions,
                     'effectiveAt': selectedDate.toIso8601String(),
                     'isActive': isActive,
                     'allowances': validAllowances,
@@ -227,20 +273,25 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
                   if (salary == null) {
                     await apiService.createSalaryMaster(data);
                   } else {
-                    await apiService.updateSalaryMaster(salary.id, data);
+                    await apiService.updateSalaryMaster(
+                      salary.id.toString(),
+                      data,
+                    );
                   }
 
                   if (context.mounted) {
                     Navigator.pop(context);
                     _loadData();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(salary == null
-                          ? 'Salary master added successfully'
-                          : 'Salary master updated successfully'),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          salary == null
+                              ? 'Salary structure added successfully'
+                              : 'Salary structure updated successfully',
+                        ),
+                        backgroundColor: Colors.green,
+                      ),
+                    );
                   }
                 } catch (e) {
                   if (context.mounted) {
@@ -265,9 +316,10 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Salary Master'),
+        title: const Text('Delete Salary Structure'),
         content: Text(
-            'Are you sure you want to delete salary master for ${salary.grade}?'),
+          'Are you sure you want to delete salary structure for ${salary.gradeName}${salary.user != null ? ' (${salary.user!.name})' : ''}?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -286,12 +338,12 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
     // if (confirmed == true) {
     //   try {
     //     final apiService = ApiService();
-    //     await apiService.deleteSalary(salary.id);
+    //     await apiService.deleteSalaryMaster(salary.id.toString());
     //     if (mounted) {
     //       _loadData();
     //       ScaffoldMessenger.of(context).showSnackBar(
     //         const SnackBar(
-    //           content: Text('Salary master deleted successfully'),
+    //           content: Text('Salary structure deleted successfully'),
     //           backgroundColor: Colors.green,
     //         ),
     //       );
@@ -312,38 +364,59 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Manage Salaries'),
-      ),
+      appBar: AppBar(title: const Text('Manage Salary Structures')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _loadData,
               child: _salaries.isEmpty
-                  ? const Center(child: Text('No salary records'))
+                  ? const Center(child: Text('No salary structures'))
                   : ListView.builder(
                       itemCount: _salaries.length,
                       itemBuilder: (context, index) {
                         final salary = _salaries[index];
+                        final isUserSpecific = salary.userId != null;
                         return Card(
                           margin: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 8,
                           ),
                           child: ListTile(
-                            title: Text(salary.grade),
+                            title: Row(
+                              children: [
+                                Text(salary.gradeName),
+                                if (isUserSpecific) ...[
+                                  const SizedBox(width: 8),
+                                  Chip(
+                                    label: Text(
+                                      salary.user?.name ??
+                                          'User #${salary.userId}',
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                    backgroundColor: Colors.blue.shade100,
+                                    padding: EdgeInsets.zero,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ],
+                              ],
+                            ),
                             subtitle: Text(
-                                'Basic: ${NumberFormat.currency(symbol: 'Rs.').format(salary.basic)} | Net: ${NumberFormat.currency(symbol: 'Rs.').format(salary.basic + salary.totalAllowances - salary.deductions)}'),
+                              'Basic: ${NumberFormat.currency(symbol: 'Rs.').format(salary.basic)} | Total: ${NumberFormat.currency(symbol: 'Rs.').format(salary.basic + salary.totalAllowances)}',
+                            ),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Chip(
-                                  label: Text(salary.isActive ? 'ACTIVE' : 'INACTIVE'),
+                                  label: Text(
+                                    salary.isActive ? 'ACTIVE' : 'INACTIVE',
+                                  ),
                                   backgroundColor: salary.isActive
                                       ? Colors.green
                                       : Colors.grey,
-                                  labelStyle:
-                                      const TextStyle(color: Colors.white),
+                                  labelStyle: const TextStyle(
+                                    color: Colors.white,
+                                  ),
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.edit),
@@ -364,4 +437,3 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
     );
   }
 }
-

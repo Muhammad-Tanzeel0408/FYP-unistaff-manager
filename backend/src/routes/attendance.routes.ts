@@ -8,7 +8,7 @@ attendanceRoutes.use(authenticate);
 
 attendanceRoutes.get(
   '/:userId',
-  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
   attendanceController.getAttendance,
 );
 

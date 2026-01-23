@@ -29,7 +29,7 @@ model Designation {
 }
 
 enum Role {
-  HR
+  DirectorAccounts
   HOD
   Teacher
   IC
@@ -79,6 +79,7 @@ model User {
   leaves             LeaveRequest[]
   salarySlips        SalarySlip[]
   notifications      Notification[]
+  salaryStructures   SalaryStructure[]
 }
 
 model DesignationHistory {
@@ -141,13 +142,23 @@ model LeavePolicy {
   leaveType  LeaveType @relation(fields: [leaveTypeId], references: [id])
 }
 
+model Grades {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+
+  salaryStructures SalaryStructure[]
+}
+
 model SalaryStructure {
   id          Int      @id @default(autoincrement())
-  grade       String
+  gradeId     Int
+  userId      Int?
   basic       Decimal  @db.Decimal(8,2)
-  deductions  Decimal  @db.Decimal(8,2)
   effectiveAt DateTime
   isActive    Boolean  @default(true)
+
+  grade       Grades   @relation(fields: [gradeId], references: [id])
+  user        User?    @relation(fields: [userId], references: [id])
 
   allowances  Allowance[]
   slips       SalarySlip[]
@@ -165,6 +176,20 @@ model Allowance {
   slipAllowances    SalarySlipAllowance[]
 }
 
+enum DeductionType {
+  Tax
+  ProvidentFund
+  Other
+}
+
+model SalaryDeduction {
+  id          Int      @id @default(autoincrement())
+  type        DeductionType
+  name        String
+  amount      Decimal  @db.Decimal(8,2)
+  isPercentage Boolean @default(false) // true if it's a percentage of basic salary
+}
+
 model SalarySlip {
   id             Int      @id @default(autoincrement())
   salaryMasterId Int
@@ -175,8 +200,6 @@ model SalarySlip {
   totalAllowances Decimal @db.Decimal(8,2) // Calculated total of all allowances
   deductions     Decimal  @db.Decimal(8,2)
   netPay         Decimal  @db.Decimal(8,2)
-  generatedAt    DateTime @default(now())
-  filePath       String?
 
   user           User         @relation(fields: [userId], references: [id])
   salaryMaster   SalaryStructure @relation(fields: [salaryMasterId], references: [id])

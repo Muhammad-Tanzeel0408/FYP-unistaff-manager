@@ -17,6 +17,11 @@ import 'features/employees/employees_screen.dart';
 import 'features/departments/departments_screen.dart';
 import 'features/designations/designations_screen.dart';
 import 'features/payroll/payroll_screen.dart';
+import 'features/payroll/basic_salaries_screen.dart';
+import 'features/payroll/employee_allowances_screen.dart';
+import 'features/payroll/employee_deductions_screen.dart';
+import 'features/payroll/manage_deductions_screen.dart';
+import 'features/allowances/allowances_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authProvider);
@@ -25,7 +30,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/login',
     redirect: (context, state) {
       final isAuthenticated = authState.isAuthenticated;
-      final isLoggingIn = state.matchedLocation == '/login' ||
+      final isLoggingIn =
+          state.matchedLocation == '/login' ||
           state.matchedLocation.startsWith('/forgot-password') ||
           state.matchedLocation.startsWith('/otp') ||
           state.matchedLocation.startsWith('/reset-password');
@@ -41,10 +47,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginScreen(),
-      ),
+      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
         path: '/forgot-password',
         builder: (context, state) => const ForgotPasswordScreen(),
@@ -63,10 +66,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           return ResetPasswordScreen(resetToken: resetToken);
         },
       ),
-      GoRoute(
-        path: '/home',
-        builder: (context, state) => const HomeScreen(),
-      ),
+      GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
       GoRoute(
         path: '/profile',
         builder: (context, state) => const ProfileScreen(),
@@ -111,7 +111,26 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/payroll',
         builder: (context, state) => const PayrollScreen(),
       ),
+      GoRoute(
+        path: '/payroll/basic-salaries',
+        builder: (context, state) => const BasicSalariesScreen(),
+      ),
+      GoRoute(
+        path: '/payroll/employee-allowances',
+        builder: (context, state) => const EmployeeAllowancesScreen(),
+      ),
+      GoRoute(
+        path: '/payroll/manage-allowances',
+        builder: (context, state) => const AllowancesScreen(),
+      ),
+      GoRoute(
+        path: '/payroll/employee-deductions',
+        builder: (context, state) => const EmployeeDeductionsScreen(),
+      ),
+      GoRoute(
+        path: '/payroll/manage-deductions',
+        builder: (context, state) => const ManageDeductionsScreen(),
+      ),
     ],
   );
 });
-

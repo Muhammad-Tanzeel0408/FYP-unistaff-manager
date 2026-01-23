@@ -10,16 +10,15 @@ salaryRoutes.use(authenticate);
 
 salaryRoutes.get(
   '/salary-masters',
-  authorize('HR'),
   salaryController.getAllSalaryMasters,
 );
 
 salaryRoutes.post(
   '/salary-masters',
   [
-    body('grade').notEmpty().withMessage('Grade is required'),
+    body('gradeId').isInt().withMessage('Grade ID is required'),
+    body('userId').optional().isInt().withMessage('User ID must be an integer'),
     body('basic').isNumeric().withMessage('Basic must be a number'),
-    body('deductions').isNumeric().withMessage('Deductions must be a number'),
     body('effectiveAt').isISO8601().withMessage('Valid effectiveAt date is required'),
     body('allowances').optional().isArray().withMessage('Allowances must be an array'),
     body('allowances.*.name').optional().notEmpty().withMessage('Allowance name is required'),
@@ -27,14 +26,14 @@ salaryRoutes.post(
     body('allowances.*.isPercentage').optional().isBoolean().withMessage('isPercentage must be a boolean'),
   ],
   validateRequest,
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   salaryController.createSalaryMaster,
 );
 
 salaryRoutes.put(
   '/salary-masters/:id',
   validateRequest,
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   salaryController.updateSalaryMaster,
 );
 
@@ -45,13 +44,13 @@ salaryRoutes.post(
     body('year').isInt({ min: 2000 }).withMessage('Year must be valid'),
   ],
   validateRequest,
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   salaryController.generateSlip,
 );
 
 salaryRoutes.get(
   '/salaries/slips/:userId',
-  authorize('Teacher', 'HR', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
   salaryController.getSlips,
 );
 

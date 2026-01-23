@@ -41,7 +41,7 @@ be/.DS_Store
 be/Thumbs.db
 
 # Prisma
-be/prisma/migrations/
+# be/prisma/migrations/
 
 
 # =========================

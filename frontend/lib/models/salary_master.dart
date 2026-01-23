@@ -1,46 +1,90 @@
+import 'grade.dart';
+
+class SalaryMasterUser {
+  final int id;
+  final String name;
+
+  SalaryMasterUser({required this.id, required this.name});
+
+  factory SalaryMasterUser.fromJson(Map<String, dynamic> json) {
+    return SalaryMasterUser(id: json['id'] ?? 0, name: json['name'] ?? '');
+  }
+}
+
 class SalaryMaster {
-  final String id;
-  final String grade;
+  final int id;
+  final int gradeId;
+  final int? userId;
   final double basic;
-  final double totalAllowances;
-  final double deductions;
   final DateTime effectiveAt;
   final bool isActive;
+  final Grade? grade;
+  final SalaryMasterUser? user;
   final List<SalaryAllowance>? allowances;
 
   SalaryMaster({
     required this.id,
-    required this.grade,
+    required this.gradeId,
+    this.userId,
     required this.basic,
-    required this.totalAllowances,
-    required this.deductions,
     required this.effectiveAt,
     required this.isActive,
+    this.grade,
+    this.user,
     this.allowances,
   });
 
+  // Helper to get grade name for display
+  String get gradeName => grade?.name ?? 'Grade $gradeId';
+
+  // Helper to calculate total allowances
+  double get totalAllowances {
+    if (allowances == null || allowances!.isEmpty) return 0;
+    return allowances!.fold(0.0, (sum, a) {
+      if (a.isPercentage) {
+        return sum + (basic * a.amount / 100);
+      }
+      return sum + a.amount;
+    });
+  }
+
   factory SalaryMaster.fromJson(Map<String, dynamic> json) {
+    List<SalaryAllowance>? parsedAllowances;
+    if (json['allowances'] != null && json['allowances'] is List) {
+      parsedAllowances = (json['allowances'] as List)
+          .map((a) => SalaryAllowance.fromJson(a as Map<String, dynamic>))
+          .toList();
+    }
+
+    Grade? grade;
+    if (json['grade'] != null) {
+      grade = Grade.fromJson(json['grade'] as Map<String, dynamic>);
+    }
+
+    SalaryMasterUser? user;
+    if (json['user'] != null) {
+      user = SalaryMasterUser.fromJson(json['user'] as Map<String, dynamic>);
+    }
+
     return SalaryMaster(
-      id: json['id']?.toString() ?? '',
-      grade: json['grade'] ?? '',
-      basic: double.parse(json['basic']?.toString() ?? '0'),
-      totalAllowances: double.parse(json['totalAllowances']?.toString() ?? json['allowances']?.toString() ?? '0'),
-      deductions: double.parse(json['deductions']?.toString() ?? '0'),
+      id: json['id'] ?? 0,
+      gradeId: json['gradeId'] ?? 0,
+      userId: json['userId'],
+      basic: double.tryParse(json['basic']?.toString() ?? '0') ?? 0,
       effectiveAt: DateTime.parse(json['effectiveAt']),
       isActive: json['isActive'] ?? true,
-      allowances: json['allowances'] != null && json['allowances'] is List
-          ? (json['allowances'] as List).map((a) => SalaryAllowance.fromJson(a)).toList()
-          : null,
+      grade: grade,
+      user: user,
+      allowances: parsedAllowances,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'grade': grade,
+      'gradeId': gradeId,
+      'userId': userId,
       'basic': basic,
-      'totalAllowances': totalAllowances,
-      'deductions': deductions,
       'effectiveAt': effectiveAt.toIso8601String(),
       'isActive': isActive,
       'allowances': allowances?.map((a) => a.toJson()).toList(),
@@ -49,30 +93,36 @@ class SalaryMaster {
 }
 
 class SalaryAllowance {
+  final int? id;
+  final int? salaryStructureId;
   final String name;
   final double amount;
   final bool isPercentage;
+  final DateTime? createdAt;
 
   SalaryAllowance({
+    this.id,
+    this.salaryStructureId,
     required this.name,
     required this.amount,
     required this.isPercentage,
+    this.createdAt,
   });
 
   factory SalaryAllowance.fromJson(Map<String, dynamic> json) {
     return SalaryAllowance(
+      id: json['id'],
+      salaryStructureId: json['salaryStructureId'],
       name: json['name'] ?? '',
-      amount: double.parse(json['amount']?.toString() ?? '0'),
+      amount: double.tryParse(json['amount']?.toString() ?? '0') ?? 0,
       isPercentage: json['isPercentage'] ?? false,
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'])
+          : null,
     );
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'name': name,
-      'amount': amount,
-      'isPercentage': isPercentage,
-    };
+    return {'name': name, 'amount': amount, 'isPercentage': isPercentage};
   }
 }
-

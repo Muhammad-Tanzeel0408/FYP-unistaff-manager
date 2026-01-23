@@ -31,15 +31,20 @@ src/
 ### Role-Based Authorization
 ```typescript
 // In routes - use authorize() middleware after authenticate
-leaveRoutes.post('/', authenticate, authorize('Teacher', 'HR', 'HOD'), controller.create);
+leaveRoutes.post('/', authenticate, authorize('Teacher', 'DirectorAccounts', 'HOD'), controller.create);
 ```
-Roles are enum: `HR`, `HOD`, `Teacher`, `IC`, `VC`, `Registrar`
+Roles enum: `DirectorAccounts`, `HOD`, `Teacher`, `IC`, `VC`, `Registrar`
+
+### Role Uniqueness Constraints
+- **HOD**: Only one per department
+- **IC, VC, DirectorAccounts**: Only one in the entire system
+- Validated in [user.controller.ts](src/controllers/user.controller.ts) via `validateRoleUniqueness()`
 
 ### Leave Approval Workflow (Domain-Specific)
 Critical business logic in [leave.controller.ts](src/controllers/leave.controller.ts):
 - `getApprovalFlow(role)` returns approval chain based on applicant's role
 - `currentApprover` field tracks next role in chain
-- Teacher flow: HOD → IC → VC → HR
+- Teacher flow: HOD → IC → VC → DirectorAccounts
 
 ### Error Handling
 Always use `AppError` class from [errorHandler.ts](src/middleware/errorHandler.ts):
@@ -71,7 +76,7 @@ npm run dev              # Start with nodemon (hot reload)
 npm run prisma:generate  # Regenerate Prisma client after schema changes
 npm run prisma:migrate   # Create/apply migrations
 npm run prisma:studio    # Visual database browser
-npm run seed             # Seed test data (hr@example.com / password123)
+npm run seed             # Seed test data
 npm test                 # Run Jest tests
 ```
 
@@ -91,4 +96,4 @@ SMTP_HOST, SMTP_USER, SMTP_PASS     # Email for OTP
 4. Add Prisma model if needed → run `prisma:migrate` → `prisma:generate`
 
 ## Testing Approach
-Tests in `tests/` use Jest + Supertest against real Prisma client. Test accounts from seed: `hr@example.com`, `user@example.com` (password: `password123`).
+Tests in `tests/` use Jest + Supertest against real Prisma client.

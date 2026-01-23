@@ -184,7 +184,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                   ),
                   items: const [
                     DropdownMenuItem(value: 'Teacher', child: Text('Teacher')),
-                    DropdownMenuItem(value: 'HR', child: Text('HR')),
+                    DropdownMenuItem(value: 'DirectorAccounts', child: Text('Director Accounts')),
                     DropdownMenuItem(value: 'HOD', child: Text('HOD')),
                     DropdownMenuItem(value: 'IC', child: Text('IC')),
                     DropdownMenuItem(value: 'VC', child: Text('VC')),

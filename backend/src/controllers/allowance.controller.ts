@@ -24,6 +24,12 @@ export const getAll = async (
           select: {
             id: true,
             grade: true,
+            user: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
           },
         },
       },
@@ -52,6 +58,12 @@ export const getOne = async (
           select: {
             id: true,
             grade: true,
+            user: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
           },
         },
       },
@@ -96,6 +108,12 @@ export const create = async (
           select: {
             id: true,
             grade: true,
+            user: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
           },
         },
       },
@@ -149,6 +167,12 @@ export const update = async (
           select: {
             id: true,
             grade: true,
+            user: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
           },
         },
       },

@@ -5,7 +5,7 @@
 The system supports the following roles with their respective permissions:
 
 **Available Roles:**
-- `HR` - Human Resources (highest administrative privileges)
+- `DirectorAccounts` - Director of Accounts (highest administrative privileges)
 - `HOD` - Head of Department
 - `Teacher` - Faculty member
 - `IC` - In-Charge
@@ -13,9 +13,13 @@ The system supports the following roles with their respective permissions:
 - `Registrar` - Administrative registrar
 
 **Permission Levels:**
-- **HR**: Full access to all operations (user management, salary, leaves, departments, etc.)
+- **DirectorAccounts**: Full access to all operations (user management, salary, leaves, departments, etc.)
 - **HOD/IC/VC/Registrar**: Can view most data and approve leaves based on workflow
 - **Teacher**: Can manage own profile, apply for leaves, view own salary slips
+
+**Role Uniqueness Constraints:**
+- **HOD**: Only one per department
+- **IC, VC, DirectorAccounts**: Only one in the entire system
 
 ### Authentication
 
@@ -94,7 +98,7 @@ Form Data (multipart/form-data):
 **Admin Operations:**
 - `GET /api/users` - List all users (with pagination and filters)
 - `GET /api/users/:id` - Get user details
-- `POST /api/users` - Create new user (HR)
+- `POST /api/users` - Create new user (DirectorAccounts)
 ```json
 {
     "name": "John Doe",
@@ -112,7 +116,7 @@ Form Data (multipart/form-data):
     "password": "password123"
 }
 ```
-- `PUT /api/users/:id` - Update user (HR, with optional profile image upload)
+- `PUT /api/users/:id` - Update user (DirectorAccounts, with optional profile image upload)
 ```
 Form Data (multipart/form-data):
 - profileImage: (optional, image file - jpeg, png, jpg, webp, max 5MB)
@@ -121,13 +125,13 @@ Form Data (multipart/form-data):
 - departmentId: (optional) 1
 - ... (all other user fields)
 ```
-- `DELETE /api/users/:id` - Delete user (HR)
+- `DELETE /api/users/:id` - Delete user (DirectorAccounts)
 
 ### Departments
 
 - `GET /api/departments` - List all departments
 - `GET /api/departments/:id` - Get department details
-- `POST /api/departments` - Create department (HR)
+- `POST /api/departments` - Create department (DirectorAccounts)
 ```json
 {
     "name": "Computer Science",
@@ -135,7 +139,7 @@ Form Data (multipart/form-data):
     "status": "Active"
 }
 ```
-- `PUT /api/departments/:id` - Update department (HR)
+- `PUT /api/departments/:id` - Update department (DirectorAccounts)
 ```json
 {
     "name": "Computer Science",
@@ -143,13 +147,13 @@ Form Data (multipart/form-data):
     "status": "Active"
 }
 ```
-- `DELETE /api/departments/:id` - Delete department (HR)
+- `DELETE /api/departments/:id` - Delete department (DirectorAccounts)
 
 ### Designations
 
 - `GET /api/designations` - List all designations
 - `GET /api/designations/:id` - Get designation details
-- `POST /api/designations` - Create designation (HR)
+- `POST /api/designations` - Create designation (DirectorAccounts)
 ```json
 {
     "id": 1,
@@ -158,7 +162,7 @@ Form Data (multipart/form-data):
     "status": "Active"
 }
 ```
-- `PUT /api/designations/:id` - Update designation (HR)
+- `PUT /api/designations/:id` - Update designation (DirectorAccounts)
 ```json
 {
     "name": "Associate Professor",
@@ -166,17 +170,17 @@ Form Data (multipart/form-data):
     "status": "Active"
 }
 ```
-- `DELETE /api/designations/:id` - Delete designation (HR)
+- `DELETE /api/designations/:id` - Delete designation (DirectorAccounts)
 
 ### Leaves
 
 **Leave Approval Flow:**
 The system implements a role-based approval workflow:
-- **Teacher**: HOD → IC → VC → HR
-- **Administrative Staff**: HOD → Registrar → IC → VC → HR
-- **HOD/Registrar**: IC → VC → HR
-- **IC/VC**: HR
-- **HR**: Auto-approved (no approval needed)
+- **Teacher**: HOD → IC → VC → DirectorAccounts
+- **Administrative Staff**: HOD → Registrar → IC → VC → DirectorAccounts
+- **HOD/Registrar**: IC → VC → DirectorAccounts
+- **IC/VC**: DirectorAccounts
+- **DirectorAccounts**: Auto-approved (no approval needed)
 
 When a leave is approved by one role, it automatically moves to the next approver in the chain. If rejected at any stage, the applicant is notified and the flow stops.
 
@@ -308,25 +312,25 @@ When a leave is approved by one role, it automatically moves to the next approve
 
 - `GET /api/leave-types` - List all leave types
 - `GET /api/leave-types/:id` - Get leave type details (with policies and recent leaves)
-- `POST /api/leave-types` - Create leave type (HR)
+- `POST /api/leave-types` - Create leave type (DirectorAccounts)
 ```json
 {
     "name": "Sick Leave"
 }
 ```
-- `PUT /api/leave-types/:id` - Update leave type (HR)
+- `PUT /api/leave-types/:id` - Update leave type (DirectorAccounts)
 ```json
 {
     "name": "Medical Leave"
 }
 ```
-- `DELETE /api/leave-types/:id` - Delete leave type (HR)
+- `DELETE /api/leave-types/:id` - Delete leave type (DirectorAccounts)
 
 ### Leave Policies
 
 - `GET /api/leave-policies` - List all leave policies
 - `GET /api/leave-policies/:id` - Get leave policy details
-- `POST /api/leave-policies` - Create leave policy (HR)
+- `POST /api/leave-policies` - Create leave policy (DirectorAccounts)
 ```json
 {
     "leaveTypeId": 1,
@@ -342,21 +346,26 @@ When a leave is approved by one role, it automatically moves to the next approve
     "isHalfPaid": false
 }
 ```
-- `PUT /api/leave-policies/:id` - Update leave policy (HR)
-- `DELETE /api/leave-policies/:id` - Delete leave policy (HR)
+- `PUT /api/leave-policies/:id` - Update leave policy (DirectorAccounts)
+- `DELETE /api/leave-policies/:id` - Delete leave policy (DirectorAccounts)
 
 ### Salaries
 
 **Salary Structure with Allowances:**
-The salary system now supports individual allowances that can be either fixed amounts or percentage-based calculations.
+The salary system supports individual salary structures that can be either grade-based templates or user-specific. Allowances can be fixed amounts or percentage-based calculations. Deductions are managed separately in the SalaryDeduction table.
 
-- `GET /api/salary-masters` - List salary masters (includes allowances)
-- `POST /api/salary-masters` - Create salary master with allowances (HR)
+**Key Concepts:**
+- **Grade-based Template**: `SalaryStructure` with `userId: null` - applies to all users in that grade
+- **User-specific Structure**: `SalaryStructure` with `userId` set - overrides grade template for that user
+- **Deductions**: Managed in `SalaryDeduction` table, applied to all salary slips during generation
+
+- `GET /api/salary-masters` - List salary masters (includes allowances, grade, and user info)
+- `POST /api/salary-masters` - Create salary master with allowances (DirectorAccounts)
 ```json
 {
-    "grade": "BPS-21",
+    "gradeId": 1,
+    "userId": null,
     "basic": 100000.00,
-    "deductions": 5000.00,
     "effectiveAt": "2024-01-01T00:00:00.000Z",
     "isActive": true,
     "allowances": [
@@ -373,12 +382,12 @@ The salary system now supports individual allowances that can be either fixed am
     ]
 }
 ```
-- `PUT /api/salary-masters/:id` - Update salary master with allowances (HR)
+- `PUT /api/salary-masters/:id` - Update salary master with allowances (DirectorAccounts)
 ```json
 {
-    "grade": "BPS-21",
+    "gradeId": 1,
+    "userId": 5,
     "basic": 110000.00,
-    "deductions": 5000.00,
     "effectiveAt": "2024-01-01T00:00:00.000Z",
     "isActive": true,
     "allowances": [
@@ -390,16 +399,43 @@ The salary system now supports individual allowances that can be either fixed am
     ]
 }
 ```
-- `POST /api/salaries/:userId/generate-slip` - Generate salary slip PDF with detailed allowance breakdown (HR)
+- `POST /api/salaries/:userId/generate-slip` - Generate salary slip (DirectorAccounts)
+  - First checks for user-specific salary structure, then falls back to grade-based template
+  - Deductions are calculated from SalaryDeduction table
 ```json
 {
     "month": 1,
     "year": 2024
 }
 ```
-- `GET /api/salaries/slips/:userId` - Get employee salary slips (includes allowance details)
+- `GET /api/salaries/slips/:userId` - Get employee salary slips (includes allowance and grade details)
 
-**Enhanced Salary Slip Response:**
+**Salary Structure Response:**
+```json
+{
+    "id": 1,
+    "gradeId": 1,
+    "userId": null,
+    "basic": 100000.00,
+    "effectiveAt": "2024-01-01T00:00:00.000Z",
+    "isActive": true,
+    "grade": {
+        "id": 1,
+        "name": "BPS-18"
+    },
+    "user": null,
+    "allowances": [
+        {
+            "id": 1,
+            "name": "House Rent Allowance",
+            "amount": 20000.00,
+            "isPercentage": false
+        }
+    ]
+}
+```
+
+**Salary Slip Response:**
 ```json
 {
     "id": 1,
@@ -407,11 +443,15 @@ The salary system now supports individual allowances that can be either fixed am
     "year": 2024,
     "basic": 100000.00,
     "totalAllowances": 30000.00,
-    "deductions": 5000.00,
-    "netPay": 125000.00,
-    "generatedAt": "2024-01-01T00:00:00.000Z",
-    "filePath": "salary-slips/1/2024-01.pdf",
-    "signedUrl": "https://...",
+    "deductions": 17700.00,
+    "netPay": 112300.00,
+    "salaryMaster": {
+        "id": 1,
+        "grade": {
+            "id": 1,
+            "name": "BPS-18"
+        }
+    },
     "allowances": [
         {
             "id": 1,
@@ -435,6 +475,66 @@ The salary system now supports individual allowances that can be either fixed am
 }
 ```
 
+### Grades
+
+**Grade Management:**
+Grades represent pay scale levels (e.g., BPS-18, BPS-21) and are referenced by salary structures.
+
+- `GET /api/grades` - List all grades
+- `GET /api/grades/:id` - Get grade details
+- `POST /api/grades` - Create grade (DirectorAccounts)
+```json
+{
+    "name": "BPS-20"
+}
+```
+- `PUT /api/grades/:id` - Update grade (DirectorAccounts)
+```json
+{
+    "name": "BPS-20"
+}
+```
+- `DELETE /api/grades/:id` - Delete grade (DirectorAccounts)
+
+### Salary Deductions
+
+**Deduction Management:**
+Salary deductions are predefined deduction types that apply to all salary slips during generation. Can be fixed amounts or percentage-based.
+
+**Deduction Types:**
+- `Tax` - Income tax deductions
+- `ProvidentFund` - GPF, Benevolent Fund, etc.
+- `Other` - Insurance, professional tax, etc.
+
+- `GET /api/salary-deductions` - List all salary deductions
+- `GET /api/salary-deductions/:id` - Get deduction details
+- `POST /api/salary-deductions` - Create deduction (DirectorAccounts)
+```json
+{
+    "type": "Tax",
+    "name": "Income Tax",
+    "amount": 10,
+    "isPercentage": true
+}
+```
+- `PUT /api/salary-deductions/:id` - Update deduction (DirectorAccounts)
+```json
+{
+    "type": "ProvidentFund",
+    "name": "General Provident Fund",
+    "amount": 5,
+    "isPercentage": true
+}
+```
+- `DELETE /api/salary-deductions/:id` - Delete deduction (DirectorAccounts)
+
+**Predefined Deductions (seeded):**
+- Income Tax (10% of basic)
+- General Provident Fund (5% of basic)
+- Benevolent Fund (2% of basic)
+- Group Insurance (Rs. 500 fixed)
+- Professional Tax (Rs. 200 fixed)
+
 ### Allowances
 
 **Individual Allowance Management:**
@@ -445,7 +545,7 @@ Allowances are now managed separately and can be associated with salary structur
     - `salaryStructureId`: Filter by salary structure ID
 - `GET /api/allowances/salary-structure/:id` - Get allowances for specific salary structure
 - `GET /api/allowances/:id` - Get allowance details
-- `POST /api/allowances` - Create allowance (HR)
+- `POST /api/allowances` - Create allowance (DirectorAccounts)
 ```json
 {
     "salaryStructureId": 1,
@@ -454,7 +554,7 @@ Allowances are now managed separately and can be associated with salary structur
     "isPercentage": false
 }
 ```
-- `PUT /api/allowances/:id` - Update allowance (HR)
+- `PUT /api/allowances/:id` - Update allowance (DirectorAccounts)
 ```json
 {
     "name": "Transport Allowance",
@@ -462,7 +562,7 @@ Allowances are now managed separately and can be associated with salary structur
     "isPercentage": false
 }
 ```
-- `DELETE /api/allowances/:id` - Delete allowance (HR)
+- `DELETE /api/allowances/:id` - Delete allowance (DirectorAccounts)
 
 ### Notifications
 
@@ -473,7 +573,7 @@ Allowances are now managed separately and can be associated with salary structur
     "ids": [1, 2, 3]
 }
 ```
-- `POST /api/notifications/send` - Send notification (HR)
+- `POST /api/notifications/send` - Send notification (DirectorAccounts)
 ```json
 {
     "title": "Notification Title",

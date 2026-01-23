@@ -10,13 +10,13 @@ leaveTypeRoutes.use(authenticate);
 
 leaveTypeRoutes.get(
   '/',
-  authorize('HR', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
   leaveTypeController.getAll,
 );
 
 leaveTypeRoutes.get(
   '/:id',
-  authorize('HR', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
   leaveTypeController.getOne,
 );
 
@@ -26,7 +26,7 @@ leaveTypeRoutes.post(
     body('name').notEmpty().withMessage('Name is required'),
   ],
   validateRequest,
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   leaveTypeController.create,
 );
 
@@ -36,12 +36,12 @@ leaveTypeRoutes.put(
     body('name').notEmpty().withMessage('Name is required'),
   ],
   validateRequest,
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   leaveTypeController.update,
 );
 
 leaveTypeRoutes.delete(
   '/:id',
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   leaveTypeController.remove,
 );

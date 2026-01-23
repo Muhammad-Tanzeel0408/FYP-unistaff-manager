@@ -15,7 +15,7 @@ A Flutter Android application for managing university staff operations including
 ## User Roles
 
 - **Normal User**: Profile, Attendance, Apply Leave, Leave History, View Salary, Notifications
-- **HR**: All Normal User modules + Leave Requests, Manage Employees, Manage Departments, Manage Designations
+- **Director Accounts**: All Normal User modules + Leave Requests, Manage Employees, Manage Departments, Manage Designations
 - **HOD/IC/VC/Registrar**: All Normal User modules + Leave Requests
 - **Director Accounts**: All Normal User modules + Manage Salaries
 

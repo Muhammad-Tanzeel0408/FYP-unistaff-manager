@@ -9,8 +9,11 @@ import '../models/designation.dart';
 import '../models/leave.dart';
 import '../models/salary_master.dart';
 import '../models/salary.dart';
+import '../models/grade.dart';
+import '../models/salary_deduction.dart';
 import '../models/attendance.dart';
 import '../models/notification.dart';
+import '../models/allowance.dart';
 import 'storage_service.dart';
 
 class ApiService {
@@ -23,9 +26,7 @@ class ApiService {
         baseUrl: AppConfig.baseUrl,
         connectTimeout: const Duration(seconds: 30),
         receiveTimeout: const Duration(seconds: 30),
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: {'Content-Type': 'application/json'},
       ),
     );
 
@@ -60,27 +61,25 @@ class ApiService {
     );
   }
 
-
   // Auth APIs
   Future<Map<String, dynamic>> login(String email, String password) async {
-    final response = await _dio.post('/auth/login', data: {
-      'email': email,
-      'password': password,
-    });
+    final response = await _dio.post(
+      '/auth/login',
+      data: {'email': email, 'password': password},
+    );
     return response.data;
   }
 
   Future<Map<String, dynamic>> refreshToken(String refreshToken) async {
-    final response = await _dio.post('/auth/refresh', data: {
-      'refreshToken': refreshToken,
-    });
+    final response = await _dio.post(
+      '/auth/refresh',
+      data: {'refreshToken': refreshToken},
+    );
     return response.data;
   }
 
   Future<void> logout(String refreshToken) async {
-    await _dio.post('/auth/logout', data: {
-      'refreshToken': refreshToken,
-    });
+    await _dio.post('/auth/logout', data: {'refreshToken': refreshToken});
   }
 
   Future<void> forgotPassword(String email) async {
@@ -88,18 +87,18 @@ class ApiService {
   }
 
   Future<Map<String, dynamic>> verifyOtp(String email, String otp) async {
-    final response = await _dio.post('/auth/verify-otp', data: {
-      'email': email,
-      'otp': otp,
-    });
+    final response = await _dio.post(
+      '/auth/verify-otp',
+      data: {'email': email, 'otp': otp},
+    );
     return response.data;
   }
 
   Future<void> resetPassword(String resetToken, String newPassword) async {
-    await _dio.post('/auth/reset', data: {
-      'resetToken': resetToken,
-      'newPassword': newPassword,
-    });
+    await _dio.post(
+      '/auth/reset',
+      data: {'resetToken': resetToken, 'newPassword': newPassword},
+    );
   }
 
   // Profile
@@ -114,21 +113,18 @@ class ApiService {
   }) async {
     if (profileImage != null || (data != null && data.isNotEmpty)) {
       final formData = FormData();
-      
+
       // Add profile image if provided
       if (profileImage != null) {
         final fileName = profileImage.path.split('/').last;
         formData.files.add(
           MapEntry(
             'profileImage',
-            await MultipartFile.fromFile(
-              profileImage.path,
-              filename: fileName,
-            ),
+            await MultipartFile.fromFile(profileImage.path, filename: fileName),
           ),
         );
       }
-      
+
       // Add other fields
       if (data != null) {
         data.forEach((key, value) {
@@ -137,17 +133,15 @@ class ApiService {
           }
         });
       }
-      
+
       final response = await _dio.put(
         '/users/me',
         data: formData,
-        options: Options(
-          contentType: 'multipart/form-data',
-        ),
+        options: Options(contentType: 'multipart/form-data'),
       );
       return User.fromJson(response.data);
     }
-    
+
     // Fallback to JSON if no file and no data
     final response = await _dio.put('/users/me', data: data ?? {});
     return User.fromJson(response.data);
@@ -186,15 +180,17 @@ class ApiService {
   }
 
   Future<void> approveLeave(String leaveId, String reviewComments) async {
-    await _dio.put('/leaves/$leaveId/approve', data: {
-      'reviewComments': reviewComments,
-    });
+    await _dio.put(
+      '/leaves/$leaveId/approve',
+      data: {'reviewComments': reviewComments},
+    );
   }
 
   Future<void> rejectLeave(String leaveId, String reviewComments) async {
-    await _dio.put('/leaves/$leaveId/reject', data: {
-      'reviewComments': reviewComments,
-    });
+    await _dio.put(
+      '/leaves/$leaveId/reject',
+      data: {'reviewComments': reviewComments},
+    );
   }
 
   // Leave Balance and Statistics
@@ -209,7 +205,10 @@ class ApiService {
   }
 
   // Helper method to extract list from response (handles pagination)
-  List<T> _extractList<T>(dynamic responseData, T Function(Map<String, dynamic>) fromJson) {
+  List<T> _extractList<T>(
+    dynamic responseData,
+    T Function(Map<String, dynamic>) fromJson,
+  ) {
     if (responseData is Map && responseData['data'] != null) {
       return (responseData['data'] as List)
           .map((json) => fromJson(json as Map<String, dynamic>))
@@ -246,21 +245,18 @@ class ApiService {
   }) async {
     if (profileImage != null || (data != null && data.isNotEmpty)) {
       final formData = FormData();
-      
+
       // Add profile image if provided
       if (profileImage != null) {
         final fileName = profileImage.path.split('/').last;
         formData.files.add(
           MapEntry(
             'profileImage',
-            await MultipartFile.fromFile(
-              profileImage.path,
-              filename: fileName,
-            ),
+            await MultipartFile.fromFile(profileImage.path, filename: fileName),
           ),
         );
       }
-      
+
       // Add other fields
       if (data != null) {
         data.forEach((key, value) {
@@ -269,17 +265,15 @@ class ApiService {
           }
         });
       }
-      
+
       final response = await _dio.put(
         '/users/$id',
         data: formData,
-        options: Options(
-          contentType: 'multipart/form-data',
-        ),
+        options: Options(contentType: 'multipart/form-data'),
       );
       return Employee.fromJson(response.data);
     }
-    
+
     // Fallback to JSON if no file and no data
     final response = await _dio.put('/users/$id', data: data ?? {});
     return Employee.fromJson(response.data);
@@ -293,19 +287,14 @@ class ApiService {
   Future<String> uploadProfileImage(File imageFile, String userId) async {
     final fileName = imageFile.path.split('/').last;
     final formData = FormData.fromMap({
-      'file': await MultipartFile.fromFile(
-        imageFile.path,
-        filename: fileName,
-      ),
+      'file': await MultipartFile.fromFile(imageFile.path, filename: fileName),
       'userId': userId,
     });
 
     final response = await _dio.post(
       '/upload/profile-image',
       data: formData,
-      options: Options(
-        contentType: 'multipart/form-data',
-      ),
+      options: Options(contentType: 'multipart/form-data'),
     );
     return response.data['url'] ?? response.data['imageUrl'] ?? '';
   }
@@ -326,7 +315,10 @@ class ApiService {
     return Department.fromJson(response.data);
   }
 
-  Future<Department> updateDepartment(String id, Map<String, dynamic> data) async {
+  Future<Department> updateDepartment(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
     final response = await _dio.put('/departments/$id', data: data);
     return Department.fromJson(response.data);
   }
@@ -351,13 +343,74 @@ class ApiService {
     return Designation.fromJson(response.data);
   }
 
-  Future<Designation> updateDesignation(String id, Map<String, dynamic> data) async {
+  Future<Designation> updateDesignation(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
     final response = await _dio.put('/designations/$id', data: data);
     return Designation.fromJson(response.data);
   }
 
   Future<void> deleteDesignation(String id) async {
     await _dio.delete('/designations/$id');
+  }
+
+  // Grades
+  Future<List<Grade>> getGrades() async {
+    final response = await _dio.get('/grades');
+    return _extractList(response.data, (json) => Grade.fromJson(json));
+  }
+
+  Future<Grade> getGrade(String id) async {
+    final response = await _dio.get('/grades/$id');
+    return Grade.fromJson(response.data);
+  }
+
+  Future<Grade> createGrade(Map<String, dynamic> data) async {
+    final response = await _dio.post('/grades', data: data);
+    return Grade.fromJson(response.data);
+  }
+
+  Future<Grade> updateGrade(String id, Map<String, dynamic> data) async {
+    final response = await _dio.put('/grades/$id', data: data);
+    return Grade.fromJson(response.data);
+  }
+
+  Future<void> deleteGrade(String id) async {
+    await _dio.delete('/grades/$id');
+  }
+
+  // Salary Deductions
+  Future<List<SalaryDeduction>> getSalaryDeductions() async {
+    final response = await _dio.get('/salary-deductions');
+    return _extractList(
+      response.data,
+      (json) => SalaryDeduction.fromJson(json),
+    );
+  }
+
+  Future<SalaryDeduction> getSalaryDeduction(String id) async {
+    final response = await _dio.get('/salary-deductions/$id');
+    return SalaryDeduction.fromJson(response.data);
+  }
+
+  Future<SalaryDeduction> createSalaryDeduction(
+    Map<String, dynamic> data,
+  ) async {
+    final response = await _dio.post('/salary-deductions', data: data);
+    return SalaryDeduction.fromJson(response.data);
+  }
+
+  Future<SalaryDeduction> updateSalaryDeduction(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    final response = await _dio.put('/salary-deductions/$id', data: data);
+    return SalaryDeduction.fromJson(response.data);
+  }
+
+  Future<void> deleteSalaryDeduction(String id) async {
+    await _dio.delete('/salary-deductions/$id');
   }
 
   // Salary Masters
@@ -371,7 +424,10 @@ class ApiService {
     return SalaryMaster.fromJson(response.data);
   }
 
-  Future<SalaryMaster> updateSalaryMaster(String id, Map<String, dynamic> data) async {
+  Future<SalaryMaster> updateSalaryMaster(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
     final response = await _dio.put('/salary-masters/$id', data: data);
     return SalaryMaster.fromJson(response.data);
   }
@@ -382,26 +438,72 @@ class ApiService {
     return _extractList(response.data, (json) => SalarySlip.fromJson(json));
   }
 
-  Future<String> generateSalarySlip(String userId, int month, int year) async {
+  Future<SalarySlip> generateSalarySlip(
+    String userId,
+    int month,
+    int year,
+  ) async {
     final response = await _dio.post(
       '/salaries/$userId/generate-slip',
-      data: {
-        'month': month,
-        'year': year,
-      },
+      data: {'month': month, 'year': year},
     );
-    return response.data['pdfUrl'] ?? '';
+    return SalarySlip.fromJson(response.data);
   }
 
   // Notifications
   Future<List<AppNotification>> getNotifications() async {
     final response = await _dio.get('/notifications');
-    return _extractList(response.data, (json) => AppNotification.fromJson(json));
+    return _extractList(
+      response.data,
+      (json) => AppNotification.fromJson(json),
+    );
   }
 
   Future<void> markNotificationsRead(List<int> ids) async {
-    await _dio.post('/notifications/mark-read', data: {
-      'ids': ids,
-    });
+    await _dio.post('/notifications/mark-read', data: {'ids': ids});
+  }
+
+  // Allowances
+  Future<List<Allowance>> getAllowances({int? salaryStructureId}) async {
+    final queryParams = <String, dynamic>{};
+    if (salaryStructureId != null) {
+      queryParams['salaryStructureId'] = salaryStructureId;
+    }
+    final response = await _dio.get(
+      '/allowances',
+      queryParameters: queryParams,
+    );
+    return _extractList(response.data, (json) => Allowance.fromJson(json));
+  }
+
+  Future<List<Allowance>> getAllowancesBySalaryStructure(
+    int salaryStructureId,
+  ) async {
+    final response = await _dio.get(
+      '/allowances/salary-structure/$salaryStructureId',
+    );
+    return _extractList(response.data, (json) => Allowance.fromJson(json));
+  }
+
+  Future<Allowance> getAllowance(String id) async {
+    final response = await _dio.get('/allowances/$id');
+    return Allowance.fromJson(response.data);
+  }
+
+  Future<Allowance> createAllowance(Map<String, dynamic> data) async {
+    final response = await _dio.post('/allowances', data: data);
+    return Allowance.fromJson(response.data);
+  }
+
+  Future<Allowance> updateAllowance(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    final response = await _dio.put('/allowances/$id', data: data);
+    return Allowance.fromJson(response.data);
+  }
+
+  Future<void> deleteAllowance(String id) async {
+    await _dio.delete('/allowances/$id');
   }
 }

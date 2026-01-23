@@ -27,6 +27,11 @@ class PayrollScreen extends StatelessWidget {
         icon: Icons.remove_circle_outline,
         route: '/payroll/manage-deductions',
       ),
+      _PayrollModule(
+        title: 'Employee Deductions',
+        icon: Icons.person_remove_alt_1,
+        route: '/payroll/employee-deductions',
+      ),
     ];
 
     return Scaffold(

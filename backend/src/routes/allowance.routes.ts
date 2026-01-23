@@ -14,19 +14,19 @@ allowanceRoutes.get(
     query('salaryStructureId').optional().isInt({ min: 1 }).withMessage('Salary structure ID must be a positive integer'),
   ],
   validateRequest,
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   allowanceController.getAll,
 );
 
 allowanceRoutes.get(
   '/salary-structure/:salaryStructureId',
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   allowanceController.getBySalaryStructure,
 );
 
 allowanceRoutes.get(
   '/:id',
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   allowanceController.getOne,
 );
 
@@ -39,18 +39,18 @@ allowanceRoutes.post(
     body('isPercentage').isBoolean().withMessage('isPercentage must be a boolean'),
   ],
   validateRequest,
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   allowanceController.create,
 );
 
 allowanceRoutes.put(
   '/:id',
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   allowanceController.update,
 );
 
 allowanceRoutes.delete(
   '/:id',
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   allowanceController.remove,
 );

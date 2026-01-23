@@ -10,13 +10,13 @@ leavePolicyRoutes.use(authenticate);
 
 leavePolicyRoutes.get(
   '/',
-  authorize('HR', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
   leavePolicyController.getAll,
 );
 
 leavePolicyRoutes.get(
   '/:id',
-  authorize('HR', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
   leavePolicyController.getOne,
 );
 
@@ -35,18 +35,18 @@ leavePolicyRoutes.post(
     body('isHalfPaid').isBoolean().withMessage('isHalfPaid must be a boolean'),
   ],
   validateRequest,
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   leavePolicyController.create,
 );
 
 leavePolicyRoutes.put(
   '/:id',
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   leavePolicyController.update,
 );
 
 leavePolicyRoutes.delete(
   '/:id',
-  authorize('HR'),
+  authorize('DirectorAccounts'),
   leavePolicyController.remove,
 );
