@@ -46,11 +46,28 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
         apiService.getSalaryMasters(),
       ]);
 
+      final selectedDeptId = _selectedDepartment?.id;
+      final selectedGradeId = _selectedGrade?.id;
+
       setState(() {
         _departments = results[0] as List<Department>;
         _salaryMasters = results[1] as List<SalaryMaster>;
         _filteredGrades = _salaryMasters;
         _isLoading = false;
+
+        // Restore selections by ID after reload
+        if (selectedDeptId != null) {
+          _selectedDepartment = _departments.cast<Department?>().firstWhere(
+            (d) => d?.id == selectedDeptId,
+            orElse: () => null,
+          );
+        }
+        if (selectedGradeId != null) {
+          _selectedGrade = _salaryMasters.cast<SalaryMaster?>().firstWhere(
+            (g) => g?.id == selectedGradeId,
+            orElse: () => null,
+          );
+        }
       });
     } catch (e) {
       setState(() => _isLoading = false);
@@ -134,12 +151,11 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
         // Reload data to refresh the list
         await _loadData();
 
-        // Re-select the grade to update the form
-        final updatedGrade = _salaryMasters.firstWhere(
-          (g) => g.id == _selectedGrade!.id,
-          orElse: () => _selectedGrade!,
-        );
-        _onGradeChanged(updatedGrade);
+        // Update form with new values from reloaded data
+        if (_selectedGrade != null) {
+          _basicController.text = _selectedGrade!.basic.toStringAsFixed(2);
+          _isActive = _selectedGrade!.isActive;
+        }
       }
     } catch (e) {
       if (mounted) {

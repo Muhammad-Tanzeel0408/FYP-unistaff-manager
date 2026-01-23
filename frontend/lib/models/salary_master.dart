@@ -90,6 +90,16 @@ class SalaryMaster {
       'allowances': allowances?.map((a) => a.toJson()).toList(),
     };
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SalaryMaster &&
+          runtimeType == other.runtimeType &&
+          id == other.id;
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
 class SalaryAllowance {

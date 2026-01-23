@@ -19,10 +19,10 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
 
   List<Leave> get _filteredLeaves {
     if (_selectedFilter == 'All') return _leaves;
-    
+
     final now = DateTime.now();
     DateTime cutoffDate;
-    
+
     switch (_selectedFilter) {
       case 'Past 3 Days':
         cutoffDate = now.subtract(const Duration(days: 3));
@@ -36,8 +36,10 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
       default:
         return _leaves;
     }
-    
-    return _leaves.where((leave) => leave.fromDate.isAfter(cutoffDate)).toList();
+
+    return _leaves
+        .where((leave) => leave.fromDate.isAfter(cutoffDate))
+        .toList();
   }
 
   List<Map<String, dynamic>> get _leaveBalanceData {
@@ -66,14 +68,14 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
   Future<void> _loadLeaves() async {
     try {
       final apiService = ApiService();
-      
+
       // Load all data concurrently
       final results = await Future.wait([
         apiService.getLeaves(),
         apiService.getLeaveBalance(),
         apiService.getLeaveStats(),
       ]);
-      
+
       setState(() {
         _leaves = results[0] as List<Leave>;
         _leaveBalance = results[1] as Map<String, dynamic>;
@@ -107,13 +109,11 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Leave History'),
-      ),
+      appBar: AppBar(title: const Text('Leave History')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-            child: Column(
+              child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   // Leave Balance Table
@@ -155,14 +155,18 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
                                       padding: EdgeInsets.all(12.0),
                                       child: Text(
                                         'Leave Type',
-                                        style: TextStyle(fontWeight: FontWeight.bold),
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
                                     ),
                                     Padding(
                                       padding: EdgeInsets.all(12.0),
                                       child: Text(
                                         'Total',
-                                        style: TextStyle(fontWeight: FontWeight.bold),
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                         textAlign: TextAlign.center,
                                       ),
                                     ),
@@ -170,7 +174,9 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
                                       padding: EdgeInsets.all(12.0),
                                       child: Text(
                                         'Consumed',
-                                        style: TextStyle(fontWeight: FontWeight.bold),
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                         textAlign: TextAlign.center,
                                       ),
                                     ),
@@ -178,7 +184,9 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
                                       padding: EdgeInsets.all(12.0),
                                       child: Text(
                                         'Remaining',
-                                        style: TextStyle(fontWeight: FontWeight.bold),
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                         textAlign: TextAlign.center,
                                       ),
                                     ),
@@ -189,7 +197,10 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
                                     children: [
                                       Padding(
                                         padding: EdgeInsets.all(12.0),
-                                        child: Text('No data available', style: TextStyle(color: Colors.grey)),
+                                        child: Text(
+                                          'No data available',
+                                          style: TextStyle(color: Colors.grey),
+                                        ),
                                       ),
                                       SizedBox(),
                                       SizedBox(),
@@ -197,37 +208,43 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
                                     ],
                                   )
                                 else
-                                  ..._leaveBalanceData.map((data) => TableRow(
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.all(12.0),
-                                        child: Text(data['type']),
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.all(12.0),
-                                        child: Text(
-                                          '${data['total']}',
-                                          textAlign: TextAlign.center,
+                                  ..._leaveBalanceData.map(
+                                    (data) => TableRow(
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.all(12.0),
+                                          child: Text(data['type']),
                                         ),
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.all(12.0),
-                                        child: Text(
-                                          '${data['consumed']}',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(color: Colors.orange.shade700),
+                                        Padding(
+                                          padding: const EdgeInsets.all(12.0),
+                                          child: Text(
+                                            '${data['total']}',
+                                            textAlign: TextAlign.center,
+                                          ),
                                         ),
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.all(12.0),
-                                        child: Text(
-                                          '${data['remaining']}',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(color: Colors.green.shade700),
+                                        Padding(
+                                          padding: const EdgeInsets.all(12.0),
+                                          child: Text(
+                                            '${data['consumed']}',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              color: Colors.orange.shade700,
+                                            ),
+                                          ),
                                         ),
-                                      ),
-                                    ],
-                                  )),
+                                        Padding(
+                                          padding: const EdgeInsets.all(12.0),
+                                          child: Text(
+                                            '${data['remaining']}',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              color: Colors.green.shade700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                               ],
                             ),
                           ],
@@ -237,7 +254,10 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
                   ),
                   // Leave History Header with Filter
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16.0,
+                      vertical: 8.0,
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -250,12 +270,15 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
                         ),
                         DropdownButton<String>(
                           value: _selectedFilter,
-                          items: ['All', 'Past 3 Days', 'Past Week', 'Past Month']
-                              .map((filter) => DropdownMenuItem(
-                                    value: filter,
-                                    child: Text(filter),
-                                  ))
-                              .toList(),
+                          items:
+                              ['All', 'Past 3 Days', 'Past Week', 'Past Month']
+                                  .map(
+                                    (filter) => DropdownMenuItem(
+                                      value: filter,
+                                      child: Text(filter),
+                                    ),
+                                  )
+                                  .toList(),
                           onChanged: (value) {
                             if (value != null) {
                               setState(() => _selectedFilter = value);
@@ -276,49 +299,61 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
                           physics: const NeverScrollableScrollPhysics(),
                           itemCount: _filteredLeaves.length,
                           itemBuilder: (context, index) {
-                                final leave = _filteredLeaves[index];
-                                return Card(
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 8,
+                            final leave = _filteredLeaves[index];
+                            return Card(
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                              child: ExpansionTile(
+                                title: Text(leave.leaveType),
+                                subtitle: Text(
+                                  '${DateFormat('dd MMM yyyy').format(leave.fromDate)} - ${DateFormat('dd MMM yyyy').format(leave.toDate)}',
+                                ),
+                                trailing: Chip(
+                                  label: Text(leave.status.toUpperCase()),
+                                  backgroundColor: _getStatusColor(
+                                    leave.status,
                                   ),
-                                  child: ExpansionTile(
-                                    title: Text(leave.type),
-                                    subtitle: Text(
-                                      '${DateFormat('dd MMM yyyy').format(leave.fromDate)} - ${DateFormat('dd MMM yyyy').format(leave.toDate)}',
-                                    ),
-                                    trailing: Chip(
-                                      label: Text(leave.status.toUpperCase()),
-                                      backgroundColor: _getStatusColor(leave.status),
-                                      labelStyle: const TextStyle(color: Colors.white),
-                                    ),
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.all(16.0),
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            _buildInfoRow('Days', '${leave.days} days'),
-                                            _buildInfoRow('Reason', leave.reason),
-                                            if (leave.reviewComments != null)
-                                              _buildInfoRow('Review Comments', leave.reviewComments!),
-                                            if (leave.createdAt != null)
-                                              _buildInfoRow(
-                                                'Applied on',
-                                                DateFormat('dd MMM yyyy HH:mm')
-                                                    .format(leave.createdAt!),
-                                              ),
-                                          ],
+                                  labelStyle: const TextStyle(
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.all(16.0),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _buildInfoRow(
+                                          'Days',
+                                          '${leave.days} days',
                                         ),
-                                      ),
-                                    ],
+                                        _buildInfoRow('Reason', leave.reason),
+                                        if (leave.reviewComments != null)
+                                          _buildInfoRow(
+                                            'Review Comments',
+                                            leave.reviewComments!,
+                                          ),
+                                        if (leave.createdAt != null)
+                                          _buildInfoRow(
+                                            'Applied on',
+                                            DateFormat(
+                                              'dd MMM yyyy HH:mm',
+                                            ).format(leave.createdAt!),
+                                          ),
+                                      ],
+                                    ),
                                   ),
-                                );
-                              },
-                            ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
                 ],
               ),
-          ),
+            ),
     );
   }
 
@@ -364,10 +399,7 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
             const SizedBox(height: 4),
             Text(
               subtitle,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Colors.grey,
-              ),
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
             ),
           ],
         ),
@@ -394,4 +426,3 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
     );
   }
 }
-

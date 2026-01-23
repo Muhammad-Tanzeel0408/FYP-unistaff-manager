@@ -23,8 +23,8 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
   Future<void> _loadLeaves() async {
     try {
       final apiService = ApiService();
-        final leaves = await apiService.getLeaveRequests();
-        setState(() {
+      final leaves = await apiService.getLeaveRequests();
+      setState(() {
         _leaves = leaves.toList();
         _isLoading = false;
       });
@@ -166,81 +166,77 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Leave Requests'),
-      ),
+      appBar: AppBar(title: const Text('Leave Requests')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _leaves.isEmpty
-              ? const Center(child: Text('No pending leave requests'))
-              : RefreshIndicator(
-                  onRefresh: _loadLeaves,
-                  child: ListView.builder(
-                    itemCount: _leaves.length,
-                    itemBuilder: (context, index) {
-                      final leave = _leaves[index];
-                      return Card(
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        child: ExpansionTile(
-                          title: Text(leave.userName ?? 'Unknown User'),
-                          subtitle: Text(leave.type),
-                          trailing: Chip(
-                            label: const Text('PENDING'),
-                            backgroundColor: Colors.orange,
-                            labelStyle: const TextStyle(color: Colors.white),
-                          ),
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.all(16.0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+          ? const Center(child: Text('No pending leave requests'))
+          : RefreshIndicator(
+              onRefresh: _loadLeaves,
+              child: ListView.builder(
+                itemCount: _leaves.length,
+                itemBuilder: (context, index) {
+                  final leave = _leaves[index];
+                  return Card(
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: ExpansionTile(
+                      title: Text(leave.userName ?? 'Unknown User'),
+                      subtitle: Text(leave.leaveType),
+                      trailing: Chip(
+                        label: const Text('PENDING'),
+                        backgroundColor: Colors.orange,
+                        labelStyle: const TextStyle(color: Colors.white),
+                      ),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildInfoRow(
+                                'Period',
+                                '${DateFormat('dd MMM yyyy').format(leave.fromDate)} - ${DateFormat('dd MMM yyyy').format(leave.toDate)}',
+                              ),
+                              _buildInfoRow('Days', '${leave.days} days'),
+                              _buildInfoRow('Reason', leave.reason),
+                              const SizedBox(height: 16),
+                              Row(
                                 children: [
-                                  _buildInfoRow(
-                                    'Period',
-                                    '${DateFormat('dd MMM yyyy').format(leave.fromDate)} - ${DateFormat('dd MMM yyyy').format(leave.toDate)}',
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      onPressed: () => _approveLeave(leave.id),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.green,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      child: const Text('Approve'),
+                                    ),
                                   ),
-                                  _buildInfoRow('Days', '${leave.days} days'),
-                                  _buildInfoRow('Reason', leave.reason),
-                                  const SizedBox(height: 16),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: ElevatedButton(
-                                          onPressed: () =>
-                                              _approveLeave(leave.id),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: Colors.green,
-                                            foregroundColor: Colors.white,
-                                          ),
-                                          child: const Text('Approve'),
-                                        ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      onPressed: () => _rejectLeave(leave.id),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.red,
+                                        foregroundColor: Colors.white,
                                       ),
-                                      const SizedBox(width: 16),
-                                      Expanded(
-                                        child: ElevatedButton(
-                                          onPressed: () =>
-                                              _rejectLeave(leave.id),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: Colors.red,
-                                            foregroundColor: Colors.white,
-                                          ),
-                                          child: const Text('Reject'),
-                                        ),
-                                      ),
-                                    ],
+                                      child: const Text('Reject'),
+                                    ),
                                   ),
                                 ],
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      );
-                    },
-                  ),
-                ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
     );
   }
 
@@ -263,4 +259,3 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
     );
   }
 }
-

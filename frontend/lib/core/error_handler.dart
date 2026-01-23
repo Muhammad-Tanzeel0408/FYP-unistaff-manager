@@ -69,13 +69,14 @@ class ErrorHandler {
         case DioExceptionType.sendTimeout:
         case DioExceptionType.receiveTimeout:
           return 'Connection timeout. Please check your internet connection.';
-        
+
         case DioExceptionType.badResponse:
           final statusCode = error.response?.statusCode;
-          final message = error.response?.data?['message'] ?? 
-                         error.response?.data?['error'] ??
-                         error.message;
-          
+          final message =
+              error.response?.data?['message'] ??
+              error.response?.data?['error'] ??
+              error.message;
+
           if (statusCode != null) {
             switch (statusCode) {
               case 400:
@@ -101,26 +102,26 @@ class ErrorHandler {
             }
           }
           return message ?? 'An error occurred';
-        
+
         case DioExceptionType.cancel:
           return 'Request cancelled.';
-        
+
         case DioExceptionType.connectionError:
           return 'No internet connection. Please check your network.';
-        
+
         case DioExceptionType.badCertificate:
           return 'Certificate error. Please contact support.';
-        
+
         case DioExceptionType.unknown:
         default:
           return error.message ?? 'An unexpected error occurred.';
       }
     }
-    
+
     if (error is Exception) {
       return error.toString().replaceAll('Exception: ', '');
     }
-    
+
     return error.toString();
   }
 
@@ -129,28 +130,33 @@ class ErrorHandler {
     if (error is DioException) {
       final statusCode = error.response?.statusCode;
       if (statusCode == 401) {
+        // Get the response message
+        final message =
+            error.response?.data?['message'] ??
+            error.response?.data?['error'] ??
+            'Session expired. Please login again.';
+
         // Clear storage
         if (_storageService != null) {
           await _storageService!.clearAll();
         }
-        
+
         // Call the unauthorized callback (which will logout and trigger router redirect)
         if (_onUnauthorized != null) {
           _onUnauthorized!();
         }
-        
+
         // Navigate to login using router if available
         if (_router != null) {
           _router!.go('/login');
         }
-        
-        showError('Session expired. Please login again.');
+
+        showError(message);
         return;
       }
     }
-    
+
     final message = _getErrorMessage(error);
     showError(message);
   }
 }
-

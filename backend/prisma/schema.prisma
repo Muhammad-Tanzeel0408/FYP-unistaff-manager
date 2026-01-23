@@ -115,6 +115,7 @@ model LeaveRequest {
   fromDate        DateTime
   toDate          DateTime
   reason          String
+  isHalfDay       Boolean  @default(false)
   attachmentPath  String?
   status          LeaveStatus
   appliedAt       DateTime @default(now())

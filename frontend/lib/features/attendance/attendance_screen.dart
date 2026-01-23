@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../services/api_service.dart';
 import '../../models/attendance.dart';
-import '../../providers/auth_provider.dart';
 
 class AttendanceScreen extends ConsumerStatefulWidget {
   const AttendanceScreen({super.key});
@@ -87,55 +85,151 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Get today's attendance for the overview cards
+    final todayAttendance = _attendanceList.isNotEmpty
+        ? _attendanceList.first
+        : null;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Attendance'),
-      ),
+      appBar: AppBar(title: const Text('Attendance')),
       body: _isLoading
-        ? const Center(child: CircularProgressIndicator())
-        : _attendanceList.isEmpty
-            ? const Center(child: Text('No attendance records'))
-            : RefreshIndicator(
-                onRefresh: _loadAttendance,
-                child: ListView.builder(
-                  itemCount: _attendanceList.length,
-                  itemBuilder: (context, index) {
-                    final attendance = _attendanceList[index];
-                    return Card(
-                      margin: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _loadAttendance,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Overview Cards
+                    Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _buildTimeCard(
+                              title: 'Check-in Time',
+                              time: todayAttendance?.checkIn,
+                              icon: Icons.login,
+                              color: Colors.green,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: _buildTimeCard(
+                              title: 'Check-out Time',
+                              time: todayAttendance?.checkOut,
+                              icon: Icons.logout,
+                              color: Colors.orange,
+                            ),
+                          ),
+                        ],
                       ),
-                      child: ListTile(
-                        title: Text(
-                          DateFormat('dd MMM yyyy').format(attendance.date),
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (attendance.checkIn != null)
-                              Text(
-                                'Check In: ${DateFormat('HH:mm').format(attendance.checkIn!)}',
-                              ),
-                            if (attendance.checkOut != null)
-                              Text(
-                                'Check Out: ${DateFormat('HH:mm').format(attendance.checkOut!)}',
-                              ),
-                          ],
-                        ),
-                        trailing: Chip(
-                          label: Text(attendance.status.toUpperCase()),
-                          backgroundColor: attendance.status == 'present'
-                              ? Colors.green
-                              : Colors.red,
-                          labelStyle: const TextStyle(color: Colors.white),
+                    ),
+
+                    // Attendance History Header
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16.0),
+                      child: Text(
+                        'Attendance History',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                    );
-                  },
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Attendance List
+                    if (_attendanceList.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(32.0),
+                        child: Center(child: Text('No attendance records')),
+                      )
+                    else
+                      ListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _attendanceList.length,
+                        itemBuilder: (context, index) {
+                          final attendance = _attendanceList[index];
+                          return Card(
+                            margin: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            child: ListTile(
+                              title: Text(
+                                DateFormat(
+                                  'dd MMM yyyy',
+                                ).format(attendance.date),
+                              ),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (attendance.checkIn != null)
+                                    Text(
+                                      'Check In: ${DateFormat('HH:mm').format(attendance.checkIn!)}',
+                                    ),
+                                  if (attendance.checkOut != null)
+                                    Text(
+                                      'Check Out: ${DateFormat('HH:mm').format(attendance.checkOut!)}',
+                                    ),
+                                ],
+                              ),
+                              trailing: Chip(
+                                label: Text(attendance.status.toUpperCase()),
+                                backgroundColor: attendance.status == 'present'
+                                    ? Colors.green
+                                    : attendance.status == 'late'
+                                    ? Colors.orange
+                                    : Colors.red,
+                                labelStyle: const TextStyle(
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    const SizedBox(height: 16),
+                  ],
                 ),
               ),
+            ),
+    );
+  }
+
+  Widget _buildTimeCard({
+    required String title,
+    required DateTime? time,
+    required IconData icon,
+    required Color color,
+  }) {
+    return Card(
+      elevation: 2,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            Icon(icon, size: 32, color: color),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              time != null ? DateFormat('HH:mm').format(time) : '--:--',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: time != null ? color : Colors.grey,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
-

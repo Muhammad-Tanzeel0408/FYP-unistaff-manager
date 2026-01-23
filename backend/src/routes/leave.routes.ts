@@ -15,10 +15,11 @@ leaveRoutes.post(
   upload.single('file'),
   [
     body('userId').notEmpty().withMessage('User ID is required'),
-    body('leaveTypeId').notEmpty().withMessage('Leave type ID is required'),
+    body('leaveType').notEmpty().isString().withMessage('Leave type name is required'),
     body('fromDate').isISO8601().withMessage('Valid fromDate is required'),
     body('toDate').isISO8601().withMessage('Valid toDate is required'),
     body('reason').notEmpty().withMessage('Reason is required'),
+    body('isHalfDay').optional().isBoolean().withMessage('isHalfDay must be a boolean'),
   ],
   validateRequest,
   authorize('Teacher', 'HOD', 'IC', 'VC', 'Registrar'),

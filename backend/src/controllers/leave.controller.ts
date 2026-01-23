@@ -66,7 +66,7 @@ export const create = async (
   next: NextFunction,
 ) => {
   try {
-    const { userId, leaveTypeId, fromDate, toDate, reason } = req.body;
+    const { userId, leaveType: leaveTypeName, fromDate, toDate, reason, isHalfDay } = req.body;
     const userIdStr = Array.isArray(userId) ? userId[0] : userId;
     const userIdInt = parseInt(userIdStr);
     const file = req.file;
@@ -79,13 +79,13 @@ export const create = async (
       return next(new AppError('User not found', 404));
     }
 
-    // Verify leave type exists
+    // Find leave type by name
     const leaveType = await prisma.leaveType.findUnique({
-      where: { id: parseInt(leaveTypeId) },
+      where: { name: leaveTypeName },
     });
 
     if (!leaveType) {
-      return next(new AppError('Leave type not found', 404));
+      return next(new AppError(`Leave type '${leaveTypeName}' not found`, 404));
     }
 
     const from = new Date(fromDate);
@@ -119,10 +119,11 @@ export const create = async (
     const leave = await prisma.leaveRequest.create({
       data: {
         userId: userIdInt,
-        leaveTypeId: parseInt(leaveTypeId),
+        leaveTypeId: leaveType.id,
         fromDate: from,
         toDate: to,
         reason,
+        isHalfDay: Boolean(isHalfDay),
         attachmentPath,
         currentApprover: firstApprover,
         status: firstApprover ? 'Pending' : 'Approved', // Auto-approve if no approval needed

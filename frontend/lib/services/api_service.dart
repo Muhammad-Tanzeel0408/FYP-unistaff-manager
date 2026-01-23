@@ -174,6 +174,16 @@ class ApiService {
     return Leave.fromJson(response.data);
   }
 
+  Future<List<String>> getLeaveTypes() async {
+    final response = await _dio.get('/leaves/types');
+    if (response.data is List) {
+      return (response.data as List)
+          .map((item) => item['name']?.toString() ?? item.toString())
+          .toList();
+    }
+    return [];
+  }
+
   Future<Leave> createLeave(Map<String, dynamic> data) async {
     final response = await _dio.post('/leaves', data: data);
     return Leave.fromJson(response.data);

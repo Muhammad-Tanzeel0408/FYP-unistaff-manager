@@ -18,17 +18,43 @@ class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
   final _reasonController = TextEditingController();
   DateTime? _startDate;
   DateTime? _endDate;
-  String _leaveType = 'Sick Leave';
+  String? _leaveType;
+  bool _isHalfDay = false;
   bool _isLoading = false;
+  bool _isLoadingTypes = true;
+  List<String> _leaveTypes = [];
 
-  final List<String> _leaveTypes = [
-    'Sick Leave',
-    'Casual Leave',
-    'Earned Leave',
-    'Maternity Leave',
-    'Paternity Leave',
-    'Other',
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadLeaveTypes();
+  }
+
+  Future<void> _loadLeaveTypes() async {
+    try {
+      final apiService = ApiService();
+      final types = await apiService.getLeaveTypes();
+      if (mounted) {
+        setState(() {
+          _leaveTypes = types;
+          if (types.isNotEmpty) {
+            _leaveType = types.first;
+          }
+          _isLoadingTypes = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoadingTypes = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error loading leave types: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -52,7 +78,9 @@ class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
             _endDate = null;
           }
         } else {
-          if (_startDate == null || picked.isAfter(_startDate!) || picked.isAtSameMomentAs(_startDate!)) {
+          if (_startDate == null ||
+              picked.isAfter(_startDate!) ||
+              picked.isAtSameMomentAs(_startDate!)) {
             _endDate = picked;
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -67,9 +95,10 @@ class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
     }
   }
 
-  int _calculateDays() {
+  double _calculateDays() {
+    if (_isHalfDay) return 0.5;
     if (_startDate == null || _endDate == null) return 0;
-    return _endDate!.difference(_startDate!).inDays + 1;
+    return (_endDate!.difference(_startDate!).inDays + 1).toDouble();
   }
 
   Future<void> _handleSubmit() async {
@@ -77,7 +106,17 @@ class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
       return;
     }
 
-    if (_startDate == null || _endDate == null) {
+    if (_leaveType == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a leave type'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    if (_startDate == null || (_endDate == null && !_isHalfDay)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please select start and end dates'),
@@ -96,10 +135,13 @@ class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
       final apiService = ApiService();
       await apiService.createLeave({
         'userId': int.parse(user.id),
-        'type': _leaveType,
+        'leaveType': _leaveType,
         'fromDate': _startDate!.toIso8601String(),
-        'toDate': _endDate!.toIso8601String(),
+        'toDate': _isHalfDay
+            ? _startDate!.toIso8601String()
+            : _endDate!.toIso8601String(),
         'reason': _reasonController.text.trim(),
+        'isHalfDay': _isHalfDay,
       });
 
       if (!mounted) return;
@@ -131,103 +173,131 @@ class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Apply Leave'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              DropdownButtonFormField<String>(
-                value: _leaveType,
-                decoration: const InputDecoration(
-                  labelText: 'Leave Type',
-                  border: OutlineInputBorder(),
-                  filled: true,
-                  fillColor: Colors.white,
+      appBar: AppBar(title: const Text('Apply Leave')),
+      body: _isLoadingTypes
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(16.0),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      value: _leaveType,
+                      decoration: const InputDecoration(
+                        labelText: 'Leave Type',
+                        border: OutlineInputBorder(),
+                        filled: true,
+                        fillColor: Colors.white,
+                      ),
+                      items: _leaveTypes.map((type) {
+                        return DropdownMenuItem(value: type, child: Text(type));
+                      }).toList(),
+                      onChanged: (value) {
+                        setState(() => _leaveType = value);
+                      },
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Please select a leave type';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Half Day Checkbox
+                    CheckboxListTile(
+                      title: const Text('Half Day Leave'),
+                      subtitle: const Text(
+                        'Apply for half day instead of full day(s)',
+                      ),
+                      value: _isHalfDay,
+                      onChanged: (value) {
+                        setState(() {
+                          _isHalfDay = value ?? false;
+                          if (_isHalfDay) {
+                            _endDate = _startDate;
+                          }
+                        });
+                      },
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    const SizedBox(height: 16),
+
+                    InkWell(
+                      onTap: () => _selectDate(true),
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: _isHalfDay ? 'Date' : 'Start Date',
+                          border: const OutlineInputBorder(),
+                          filled: true,
+                          fillColor: Colors.white,
+                          suffixIcon: const Icon(Icons.calendar_today),
+                        ),
+                        child: Text(
+                          _startDate == null
+                              ? 'Select date'
+                              : DateFormat('dd MMM yyyy').format(_startDate!),
+                        ),
+                      ),
+                    ),
+
+                    if (!_isHalfDay) ...[
+                      const SizedBox(height: 16),
+                      InkWell(
+                        onTap: () => _selectDate(false),
+                        child: InputDecorator(
+                          decoration: const InputDecoration(
+                            labelText: 'End Date',
+                            border: OutlineInputBorder(),
+                            filled: true,
+                            fillColor: Colors.white,
+                            suffixIcon: Icon(Icons.calendar_today),
+                          ),
+                          child: Text(
+                            _endDate == null
+                                ? 'Select end date'
+                                : DateFormat('dd MMM yyyy').format(_endDate!),
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    if (_startDate != null &&
+                        (_isHalfDay || _endDate != null)) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Total Days: ${_calculateDays()}',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    CustomTextField(
+                      label: 'Reason',
+                      controller: _reasonController,
+                      hint: 'Enter reason for leave',
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Reason is required';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 24),
+                    LoadingButton(
+                      text: 'Submit Leave Application',
+                      onPressed: _handleSubmit,
+                      isLoading: _isLoading,
+                    ),
+                  ],
                 ),
-                items: _leaveTypes.map((type) {
-                  return DropdownMenuItem(
-                    value: type,
-                    child: Text(type),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  setState(() => _leaveType = value!);
-                },
               ),
-              const SizedBox(height: 16),
-              InkWell(
-                onTap: () => _selectDate(true),
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Start Date',
-                    border: OutlineInputBorder(),
-                    filled: true,
-                    fillColor: Colors.white,
-                    suffixIcon: Icon(Icons.calendar_today),
-                  ),
-                  child: Text(
-                    _startDate == null
-                        ? 'Select start date'
-                        : DateFormat('dd MMM yyyy').format(_startDate!),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              InkWell(
-                onTap: () => _selectDate(false),
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'End Date',
-                    border: OutlineInputBorder(),
-                    filled: true,
-                    fillColor: Colors.white,
-                    suffixIcon: Icon(Icons.calendar_today),
-                  ),
-                  child: Text(
-                    _endDate == null
-                        ? 'Select end date'
-                        : DateFormat('dd MMM yyyy').format(_endDate!),
-                  ),
-                ),
-              ),
-              if (_startDate != null && _endDate != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Total Days: ${_calculateDays()}',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              CustomTextField(
-                label: 'Reason',
-                controller: _reasonController,
-                hint: 'Enter reason for leave',
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Reason is required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 24),
-              LoadingButton(
-                text: 'Submit Leave Application',
-                onPressed: _handleSubmit,
-                isLoading: _isLoading,
-              ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }
-

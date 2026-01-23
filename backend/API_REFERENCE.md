@@ -188,12 +188,15 @@ When a leave is approved by one role, it automatically moves to the next approve
 ```json
 {
     "userId": 1,
-    "leaveTypeId": 2,
+    "leaveType": "Casual Leave",
     "fromDate": "2024-01-01T00:00:00.000Z",
     "toDate": "2024-01-05T00:00:00.000Z",
-    "reason": "Medical emergency"
+    "reason": "Medical emergency",
+    "isHalfDay": false
 }
 ```
+  - `leaveType`: Name of the leave type (e.g., "Casual Leave", "Sick Leave")
+  - `isHalfDay`: Optional boolean, defaults to false
 - `GET /api/leaves` - List leave requests
   - Query params:
     - `userId`: Filter by user ID
