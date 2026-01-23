@@ -47,12 +47,19 @@ const createNotification = async (
   });
 };
 
-const getUsersByRole = async (role: string): Promise<number[]> => {
+const getUsersByRole = async (role: string, departmentId?: number): Promise<number[]> => {
+  const where: any = {
+    role: role as any, // Cast to handle enum type
+    status: 'Active',
+  };
+
+  // For HOD role, filter by department to get only the relevant HOD
+  if (role === 'HOD' && departmentId) {
+    where.departmentId = departmentId;
+  }
+
   const users = await prisma.user.findMany({
-    where: {
-      role: role as any, // Cast to handle enum type
-      status: 'Active',
-    },
+    where,
     select: {
       id: true,
     },
@@ -148,7 +155,8 @@ export const create = async (
 
     // Create notifications for the first approver(s)
     if (firstApprover) {
-      const approverIds = await getUsersByRole(firstApprover);
+      // Pass departmentId for HOD to notify only the relevant department's HOD
+      const approverIds = await getUsersByRole(firstApprover, user.departmentId);
       for (const approverId of approverIds) {
         await createNotification(
           approverId,
@@ -295,7 +303,14 @@ export const approve = async (
     const leave = await prisma.leaveRequest.findUnique({
       where: { id: idInt },
       include: {
-        user: true,
+        user: {
+          select: {
+            id: true,
+            name: true,
+            role: true,
+            departmentId: true,
+          },
+        },
         leaveType: true,
       },
     });
@@ -348,8 +363,8 @@ export const approve = async (
 
     // Create notifications
     if (nextApprover) {
-      // Notify next approver(s)
-      const approverIds = await getUsersByRole(nextApprover);
+      // Notify next approver(s) - pass departmentId for HOD to notify only relevant department's HOD
+      const approverIds = await getUsersByRole(nextApprover, leave.user.departmentId);
       for (const approverId of approverIds) {
         await createNotification(
           approverId,
