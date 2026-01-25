@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:image_picker/image_picker.dart';
 import '../core/config.dart';
 import '../core/error_handler.dart';
 import '../models/user.dart';
@@ -243,26 +244,55 @@ class ApiService {
     return Employee.fromJson(response.data);
   }
 
-  Future<Employee> createUser(Map<String, dynamic> data) async {
-    final response = await _dio.post('/users', data: data);
+  Future<Employee> createUser({
+    required Map<String, dynamic> data,
+    XFile? profileImage,
+  }) async {
+    final formData = FormData();
+
+    // Add profile image if provided
+    if (profileImage != null) {
+      final fileName = profileImage.name;
+      final bytes = await profileImage.readAsBytes();
+      formData.files.add(
+        MapEntry(
+          'profileImage',
+          MultipartFile.fromBytes(bytes, filename: fileName),
+        ),
+      );
+    }
+
+    // Add other fields
+    data.forEach((key, value) {
+      if (value != null && key != 'profileImage') {
+        formData.fields.add(MapEntry(key, value.toString()));
+      }
+    });
+
+    final response = await _dio.post(
+      '/users',
+      data: formData,
+      options: Options(contentType: 'multipart/form-data'),
+    );
     return Employee.fromJson(response.data);
   }
 
   Future<Employee> updateUser({
     required String id,
     Map<String, dynamic>? data,
-    File? profileImage,
+    XFile? profileImage,
   }) async {
     if (profileImage != null || (data != null && data.isNotEmpty)) {
       final formData = FormData();
 
       // Add profile image if provided
       if (profileImage != null) {
-        final fileName = profileImage.path.split('/').last;
+        final fileName = profileImage.name;
+        final bytes = await profileImage.readAsBytes();
         formData.files.add(
           MapEntry(
             'profileImage',
-            await MultipartFile.fromFile(profileImage.path, filename: fileName),
+            MultipartFile.fromBytes(bytes, filename: fileName),
           ),
         );
       }
@@ -391,12 +421,41 @@ class ApiService {
   }
 
   // Salary Deductions
-  Future<List<SalaryDeduction>> getSalaryDeductions() async {
-    final response = await _dio.get('/salary-deductions');
+  Future<List<SalaryDeduction>> getSalaryDeductions({int? userId}) async {
+    final queryParams = <String, dynamic>{};
+    if (userId != null) {
+      queryParams['userId'] = userId;
+    }
+    final response = await _dio.get(
+      '/salary-deductions',
+      queryParameters: queryParams,
+    );
     return _extractList(
       response.data,
       (json) => SalaryDeduction.fromJson(json),
     );
+  }
+
+  Future<UserDeductionsResponse> getUserDeductions(int userId) async {
+    final response = await _dio.get('/salary-deductions/user/$userId');
+    return UserDeductionsResponse.fromJson(response.data);
+  }
+
+  Future<UserDeductionsResponse> setUserDeductions(
+    int userId,
+    List<Map<String, dynamic>> deductions, {
+    double? basic,
+    int? gradeId,
+  }) async {
+    final data = <String, dynamic>{'deductions': deductions};
+    if (basic != null) data['basic'] = basic;
+    if (gradeId != null) data['gradeId'] = gradeId;
+
+    final response = await _dio.post(
+      '/salary-deductions/user/$userId',
+      data: data,
+    );
+    return UserDeductionsResponse.fromJson(response.data);
   }
 
   Future<SalaryDeduction> getSalaryDeduction(String id) async {
@@ -486,13 +545,23 @@ class ApiService {
     return _extractList(response.data, (json) => Allowance.fromJson(json));
   }
 
-  Future<List<Allowance>> getAllowancesBySalaryStructure(
-    int salaryStructureId,
-  ) async {
-    final response = await _dio.get(
-      '/allowances/salary-structure/$salaryStructureId',
-    );
-    return _extractList(response.data, (json) => Allowance.fromJson(json));
+  Future<UserAllowancesResponse> getUserAllowances(int userId) async {
+    final response = await _dio.get('/allowances/user/$userId');
+    return UserAllowancesResponse.fromJson(response.data);
+  }
+
+  Future<UserAllowancesResponse> setUserAllowances(
+    int userId,
+    List<Map<String, dynamic>> allowances, {
+    double? basic,
+    int? gradeId,
+  }) async {
+    final data = <String, dynamic>{'allowances': allowances};
+    if (basic != null) data['basic'] = basic;
+    if (gradeId != null) data['gradeId'] = gradeId;
+
+    final response = await _dio.post('/allowances/user/$userId', data: data);
+    return UserAllowancesResponse.fromJson(response.data);
   }
 
   Future<Allowance> getAllowance(String id) async {

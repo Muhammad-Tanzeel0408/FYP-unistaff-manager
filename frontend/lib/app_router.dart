@@ -20,8 +20,6 @@ import 'features/payroll/payroll_screen.dart';
 import 'features/payroll/basic_salaries_screen.dart';
 import 'features/payroll/employee_allowances_screen.dart';
 import 'features/payroll/employee_deductions_screen.dart';
-import 'features/payroll/manage_deductions_screen.dart';
-import 'features/allowances/allowances_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authProvider);
@@ -120,16 +118,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const EmployeeAllowancesScreen(),
       ),
       GoRoute(
-        path: '/payroll/manage-allowances',
-        builder: (context, state) => const AllowancesScreen(),
-      ),
-      GoRoute(
         path: '/payroll/employee-deductions',
         builder: (context, state) => const EmployeeDeductionsScreen(),
-      ),
-      GoRoute(
-        path: '/payroll/manage-deductions',
-        builder: (context, state) => const ManageDeductionsScreen(),
       ),
     ],
   );

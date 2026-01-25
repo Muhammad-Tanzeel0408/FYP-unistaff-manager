@@ -81,8 +81,22 @@ export const uploadFile = async (
   bucket: string,
   path: string,
   file: Express.Multer.File,
-): Promise<{ path: string; error: any }> => {
+): Promise<{ path: string; publicUrl: string; error: any }> => {
   const supabase = getSupabaseClient();
+
+  // Check if bucket exists, create if not
+  const { data: buckets } = await supabase.storage.listBuckets();
+  const bucketExists = buckets?.some((b) => b.name === bucket);
+
+  if (!bucketExists) {
+    const { error: createError } = await supabase.storage.createBucket(bucket, {
+      public: true,
+    });
+    if (createError) {
+      return { path: '', publicUrl: '', error: createError };
+    }
+  }
+
   const { data, error } = await supabase.storage
     .from(bucket)
     .upload(path, file.buffer, {
@@ -90,7 +104,14 @@ export const uploadFile = async (
       upsert: true,
     });
 
-  return { path: data?.path || '', error };
+  if (error || !data?.path) {
+    return { path: '', publicUrl: '', error };
+  }
+
+  // Get the public URL
+  const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(data.path);
+
+  return { path: data.path, publicUrl: urlData.publicUrl, error: null };
 };
 
 export const getSignedUrl = async (

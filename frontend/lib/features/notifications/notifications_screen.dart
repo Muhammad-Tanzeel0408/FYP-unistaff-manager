@@ -41,6 +41,85 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  void _openNotification(models.AppNotification notification, int index) {
+    // Mark as read in background if not already (fire and forget)
+    if (!notification.isRead) {
+      // Update local state immediately
+      setState(() {
+        _notifications[index] = models.AppNotification(
+          id: notification.id,
+          title: notification.title,
+          body: notification.body,
+          isRead: true,
+          createdAt: notification.createdAt,
+        );
+      });
+
+      // Call API in background - don't await
+      ApiService().markNotificationsRead([int.parse(notification.id)]);
+    }
+
+    // Show notification details popup
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+          title: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: Theme.of(context).primaryColor,
+                child: const Icon(
+                  Icons.notifications,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  notification.title,
+                  style: const TextStyle(fontSize: 18),
+                ),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  notification.body,
+                  style: const TextStyle(fontSize: 15),
+                ),
+                const SizedBox(height: 16),
+                const Divider(),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(Icons.access_time, size: 16, color: Colors.grey[600]),
+                    const SizedBox(width: 8),
+                    Text(
+                      DateFormat('dd MMM yyyy, HH:mm').format(notification.createdAt),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.grey[600],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -66,9 +145,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             ? Colors.white
                             : Colors.blue[50],
                         child: ListTile(
+                          onTap: () => _openNotification(notification, index),
                           leading: CircleAvatar(
                             backgroundColor: Theme.of(context).primaryColor,
-                            child: const Icon(Icons.notifications, color: Colors.white),
+                            child: const Icon(
+                              Icons.notifications,
+                              color: Colors.white,
+                            ),
                           ),
                           title: Text(
                             notification.title,
@@ -78,22 +161,24 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   : FontWeight.bold,
                             ),
                           ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 4),
-                              Text(notification.message),
-                              const SizedBox(height: 4),
-                              Text(
-                                DateFormat('dd MMM yyyy HH:mm')
-                                    .format(notification.createdAt),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey[600],
-                                ),
-                              ),
-                            ],
+                          subtitle: Text(
+                            DateFormat('dd MMM yyyy HH:mm')
+                                .format(notification.createdAt),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey[600],
+                            ),
                           ),
+                          trailing: notification.isRead
+                              ? null
+                              : Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: const BoxDecoration(
+                                    color: Colors.blue,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
                         ),
                       );
                     },

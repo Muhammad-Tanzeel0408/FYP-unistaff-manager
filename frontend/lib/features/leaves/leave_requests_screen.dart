@@ -13,6 +13,8 @@ class LeaveRequestsScreen extends StatefulWidget {
 class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
   bool _isLoading = true;
   List<Leave> _leaves = [];
+  String? _processingLeaveId;
+  String? _processingAction; // 'approve' or 'reject'
 
   @override
   void initState() {
@@ -42,39 +44,14 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
   }
 
   Future<void> _approveLeave(String leaveId) async {
-    final reviewComments = await showDialog<String>(
-      context: context,
-      builder: (context) {
-        final controller = TextEditingController();
-        return AlertDialog(
-          title: const Text('Approve Leave'),
-          content: TextField(
-            controller: controller,
-            decoration: const InputDecoration(
-              labelText: 'Review Comments (optional)',
-              border: OutlineInputBorder(),
-            ),
-            maxLines: 3,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, controller.text),
-              child: const Text('Approve'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (reviewComments == null) return;
+    setState(() {
+      _processingLeaveId = leaveId;
+      _processingAction = 'approve';
+    });
 
     try {
       final apiService = ApiService();
-      await apiService.approveLeave(leaveId, reviewComments);
+      await apiService.approveLeave(leaveId, '');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -93,55 +70,70 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
           ),
         );
       }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _processingLeaveId = null;
+          _processingAction = null;
+        });
+      }
     }
   }
 
   Future<void> _rejectLeave(String leaveId) async {
-    final reviewComments = await showDialog<String>(
+    final TextEditingController remarksController = TextEditingController();
+    
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) {
-        final controller = TextEditingController();
-        return AlertDialog(
-          title: const Text('Reject Leave'),
-          content: TextField(
-            controller: controller,
-            decoration: const InputDecoration(
-              labelText: 'Review Comments (required)',
-              border: OutlineInputBorder(),
-            ),
-            maxLines: 3,
+      builder: (context) => AlertDialog(
+        title: const Text('Reject Leave'),
+        content: TextField(
+          controller: remarksController,
+          decoration: const InputDecoration(
+            labelText: 'Review Comments *',
+            hintText: 'Enter reason for rejection',
+            border: OutlineInputBorder(),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
+          maxLines: 3,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (remarksController.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Please enter review comments'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+                return;
+              }
+              Navigator.pop(context, true);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
             ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, controller.text),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Reject'),
-            ),
-          ],
-        );
-      },
+            child: const Text('Reject'),
+          ),
+        ],
+      ),
     );
 
-    if (reviewComments == null || reviewComments.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Review comments are required for rejection'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
+    if (confirmed != true) return;
+
+    setState(() {
+      _processingLeaveId = leaveId;
+      _processingAction = 'reject';
+    });
 
     try {
       final apiService = ApiService();
-      await apiService.rejectLeave(leaveId, reviewComments);
+      await apiService.rejectLeave(leaveId, remarksController.text.trim());
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -160,6 +152,13 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
           ),
         );
       }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _processingLeaveId = null;
+          _processingAction = null;
+        });
+      }
     }
   }
 
@@ -176,7 +175,7 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
               child: ListView.builder(
                 itemCount: _leaves.length,
                 itemBuilder: (context, index) {
-                  final leave = _leaves[index];
+                  final Leave leave = _leaves[index];
                   return Card(
                     margin: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -200,30 +199,54 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
                                 'Period',
                                 '${DateFormat('dd MMM yyyy').format(leave.fromDate)} - ${DateFormat('dd MMM yyyy').format(leave.toDate)}',
                               ),
-                              _buildInfoRow('Days', '${leave.days} days'),
+                              _buildInfoRow('Days', leave.days == -1 ? 'Half day' : '${leave.days} days'),
                               _buildInfoRow('Reason', leave.reason),
                               const SizedBox(height: 16),
                               Row(
                                 children: [
                                   Expanded(
                                     child: ElevatedButton(
-                                      onPressed: () => _approveLeave(leave.id),
+                                      onPressed: _processingLeaveId == leave.id
+                                          ? null
+                                          : () => _approveLeave(leave.id),
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor: Colors.green,
                                         foregroundColor: Colors.white,
                                       ),
-                                      child: const Text('Approve'),
+                                      child: _processingLeaveId == leave.id &&
+                                              _processingAction == 'approve'
+                                          ? const SizedBox(
+                                              height: 20,
+                                              width: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                          : const Text('Approve'),
                                     ),
                                   ),
                                   const SizedBox(width: 16),
                                   Expanded(
                                     child: ElevatedButton(
-                                      onPressed: () => _rejectLeave(leave.id),
+                                      onPressed: _processingLeaveId == leave.id
+                                          ? null
+                                          : () => _rejectLeave(leave.id),
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor: Colors.red,
                                         foregroundColor: Colors.white,
                                       ),
-                                      child: const Text('Reject'),
+                                      child: _processingLeaveId == leave.id &&
+                                              _processingAction == 'reject'
+                                          ? const SizedBox(
+                                              height: 20,
+                                              width: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                          : const Text('Reject'),
                                     ),
                                   ),
                                 ],

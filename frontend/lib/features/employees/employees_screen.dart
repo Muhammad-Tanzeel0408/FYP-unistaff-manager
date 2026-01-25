@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../services/api_service.dart';
 import '../../models/employee.dart';
 import '../../models/department.dart';
@@ -52,10 +53,18 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
   Future<void> _showAddEditDialog({Employee? employee}) async {
     final nameController = TextEditingController(text: employee?.name ?? '');
     final emailController = TextEditingController(text: employee?.email ?? '');
-    final fatherNameController = TextEditingController(text: employee?.fatherName ?? '');
-    final mobileController = TextEditingController(text: employee?.mobileNumber ?? '');
-    final addressController = TextEditingController(text: employee?.address ?? '');
-    final domicileController = TextEditingController(text: employee?.domicile ?? '');
+    final fatherNameController = TextEditingController(
+      text: employee?.fatherName ?? '',
+    );
+    final mobileController = TextEditingController(
+      text: employee?.mobileNumber ?? '',
+    );
+    final addressController = TextEditingController(
+      text: employee?.address ?? '',
+    );
+    final domicileController = TextEditingController(
+      text: employee?.domicile ?? '',
+    );
     final cnicController = TextEditingController(text: employee?.cnic ?? '');
     final passwordController = TextEditingController();
     String? selectedDeptId = employee?.departmentId;
@@ -63,6 +72,28 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
     String? selectedGender = employee?.gender;
     String? selectedStatus = employee?.employeeStatus ?? 'Active';
     String selectedRole = employee?.role ?? 'Teacher';
+
+    // Image handling
+    XFile? selectedImageXFile;
+    String? existingImageUrl = employee?.profileImage;
+    bool imageRemoved = false;
+    bool isSaving = false;
+
+    Future<void> pickImage(StateSetter setDialogState) async {
+      final ImagePicker picker = ImagePicker();
+      final XFile? image = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 80,
+      );
+      if (image != null) {
+        setDialogState(() {
+          selectedImageXFile = image;
+          imageRemoved = false;
+        });
+      }
+    }
 
     await showDialog(
       context: context,
@@ -73,10 +104,65 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CustomTextField(
-                  label: 'Name',
-                  controller: nameController,
+                // Profile Image Picker
+                GestureDetector(
+                  onTap: () => pickImage(setDialogState),
+                  child: Stack(
+                    children: [
+                      CircleAvatar(
+                        radius: 50,
+                        backgroundColor: Colors.grey[300],
+                        backgroundImage: selectedImageXFile != null
+                            ? NetworkImage(selectedImageXFile!.path)
+                            : (existingImageUrl != null && !imageRemoved
+                                  ? NetworkImage(existingImageUrl)
+                                  : null),
+                        child:
+                            (selectedImageXFile == null &&
+                                (existingImageUrl == null || imageRemoved))
+                            ? Icon(
+                                Icons.person,
+                                size: 50,
+                                color: Colors.grey[600],
+                              )
+                            : null,
+                      ),
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).primaryColor,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                if (selectedImageXFile != null ||
+                    (existingImageUrl != null && !imageRemoved))
+                  TextButton.icon(
+                    onPressed: () {
+                      setDialogState(() {
+                        selectedImageXFile = null;
+                        imageRemoved = true;
+                      });
+                    },
+                    icon: const Icon(Icons.delete, color: Colors.red, size: 18),
+                    label: const Text(
+                      'Remove Image',
+                      style: TextStyle(color: Colors.red),
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                CustomTextField(label: 'Name', controller: nameController),
                 const SizedBox(height: 16),
                 CustomTextField(
                   label: 'Email',
@@ -169,7 +255,10 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                   ),
                   items: const [
                     DropdownMenuItem(value: 'Active', child: Text('Active')),
-                    DropdownMenuItem(value: 'Inactive', child: Text('Inactive')),
+                    DropdownMenuItem(
+                      value: 'Inactive',
+                      child: Text('Inactive'),
+                    ),
                   ],
                   onChanged: (value) {
                     setDialogState(() => selectedStatus = value);
@@ -184,11 +273,17 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                   ),
                   items: const [
                     DropdownMenuItem(value: 'Teacher', child: Text('Teacher')),
-                    DropdownMenuItem(value: 'DirectorAccounts', child: Text('Director Accounts')),
+                    DropdownMenuItem(
+                      value: 'DirectorAccounts',
+                      child: Text('Director Accounts'),
+                    ),
                     DropdownMenuItem(value: 'HOD', child: Text('HOD')),
                     DropdownMenuItem(value: 'IC', child: Text('IC')),
                     DropdownMenuItem(value: 'VC', child: Text('VC')),
-                    DropdownMenuItem(value: 'Registrar', child: Text('Registrar')),
+                    DropdownMenuItem(
+                      value: 'Registrar',
+                      child: Text('Registrar'),
+                    ),
                   ],
                   onChanged: (value) {
                     setDialogState(() => selectedRole = value!);
@@ -207,84 +302,108 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: isSaving ? null : () => Navigator.pop(context),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () async {
-                if (nameController.text.isEmpty ||
-                    emailController.text.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Name and email are required'),
-                      backgroundColor: Colors.red,
-                    ),
-                  );
-                  return;
-                }
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      if (nameController.text.isEmpty ||
+                          emailController.text.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Name and email are required'),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                        return;
+                      }
 
-                try {
-                  final apiService = ApiService();
-                  final data = {
-                    'name': nameController.text.trim(),
-                    'email': emailController.text.trim(),
-                    'fatherName': fatherNameController.text.trim().isEmpty
-                        ? null
-                        : fatherNameController.text.trim(),
-                    'gender': selectedGender,
-                    'mobileNumber': mobileController.text.trim().isEmpty
-                        ? null
-                        : mobileController.text.trim(),
-                    'address': addressController.text.trim().isEmpty
-                        ? null
-                        : addressController.text.trim(),
-                    'domicile': domicileController.text.trim().isEmpty
-                        ? null
-                        : domicileController.text.trim(),
-                    'cnic': cnicController.text.trim().isEmpty
-                        ? null
-                        : cnicController.text.trim(),
-                    'departmentId': selectedDeptId != null ? int.tryParse(selectedDeptId!) : null,
-                    'designationId': selectedDesigId != null ? int.tryParse(selectedDesigId!) : null,
-                    'employeeStatus': selectedStatus,
-                    'role': selectedRole,
-                    if (employee == null && passwordController.text.isNotEmpty)
-                      'password': passwordController.text,
-                  };
+                      setDialogState(() => isSaving = true);
 
-                  if (employee == null) {
-                    await apiService.createUser(data);
-                  } else {
-                    await apiService.updateUser(
-                      id: employee.id,
-                      data: data,
-                    );
-                  }
+                      try {
+                        final apiService = ApiService();
+                        final data = {
+                          'name': nameController.text.trim(),
+                          'email': emailController.text.trim(),
+                          'fatherName': fatherNameController.text.trim().isEmpty
+                              ? null
+                              : fatherNameController.text.trim(),
+                          'gender': selectedGender,
+                          'mobileNumber': mobileController.text.trim().isEmpty
+                              ? null
+                              : mobileController.text.trim(),
+                          'address': addressController.text.trim().isEmpty
+                              ? null
+                              : addressController.text.trim(),
+                          'domicile': domicileController.text.trim().isEmpty
+                              ? null
+                              : domicileController.text.trim(),
+                          'cnic': cnicController.text.trim().isEmpty
+                              ? null
+                              : cnicController.text.trim(),
+                          'departmentId': selectedDeptId != null
+                              ? int.tryParse(selectedDeptId!)
+                              : null,
+                          'designationId': selectedDesigId != null
+                              ? int.tryParse(selectedDesigId!)
+                              : null,
+                          'employeeStatus': selectedStatus,
+                          'role': selectedRole,
+                          if (employee == null && passwordController.text.isNotEmpty)
+                            'password': passwordController.text,
+                        };
 
-                  if (context.mounted) {
-                    Navigator.pop(context);
-                    _loadData();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(employee == null
-                            ? 'Employee added successfully'
-                            : 'Employee updated successfully'),
-                        backgroundColor: Colors.green,
+                        if (employee == null) {
+                          await apiService.createUser(
+                            data: data,
+                            profileImage: selectedImageXFile,
+                          );
+                        } else {
+                          await apiService.updateUser(
+                            id: employee.id,
+                            data: data,
+                            profileImage: selectedImageXFile,
+                          );
+                        }
+
+                        if (context.mounted) {
+                          Navigator.pop(context);
+                          _loadData();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                employee == null
+                                    ? 'Employee added successfully'
+                                    : 'Employee updated successfully',
+                              ),
+                              backgroundColor: Colors.green,
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        setDialogState(() => isSaving = false);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Error: ${e.toString()}'),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                        }
+                      }
+                    },
+              child: isSaving
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
                       ),
-                    );
-                  }
-                } catch (e) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Error: ${e.toString()}'),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
-                  }
-                }
-              },
-              child: const Text('Save'),
+                    )
+                  : const Text('Save'),
             ),
           ],
         ),
@@ -341,9 +460,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Manage Employees'),
-      ),
+      appBar: AppBar(title: const Text('Manage Employees')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -363,6 +480,25 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                                   vertical: 8,
                                 ),
                                 child: ListTile(
+                                  leading: CircleAvatar(
+                                    radius: 25,
+                                    backgroundColor: Colors.grey[300],
+                                    backgroundImage:
+                                        employee.profileImage != null
+                                        ? NetworkImage(employee.profileImage!)
+                                        : null,
+                                    child: employee.profileImage == null
+                                        ? Text(
+                                            employee.name.isNotEmpty
+                                                ? employee.name[0].toUpperCase()
+                                                : '?',
+                                            style: const TextStyle(
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          )
+                                        : null,
+                                  ),
                                   title: Text(employee.name),
                                   subtitle: Column(
                                     crossAxisAlignment:
@@ -370,9 +506,13 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                                     children: [
                                       Text(employee.email),
                                       if (employee.departmentName != null)
-                                        Text('Dept: ${employee.departmentName}'),
+                                        Text(
+                                          'Dept: ${employee.departmentName}',
+                                        ),
                                       if (employee.designationName != null)
-                                        Text('Designation: ${employee.designationName}'),
+                                        Text(
+                                          'Designation: ${employee.designationName}',
+                                        ),
                                       Text('Role: ${employee.role}'),
                                     ],
                                   ),
@@ -381,8 +521,9 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                                     children: [
                                       IconButton(
                                         icon: const Icon(Icons.edit),
-                                        onPressed: () =>
-                                            _showAddEditDialog(employee: employee),
+                                        onPressed: () => _showAddEditDialog(
+                                          employee: employee,
+                                        ),
                                       ),
                                       IconButton(
                                         icon: const Icon(Icons.delete),
@@ -407,4 +548,3 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
     );
   }
 }
-

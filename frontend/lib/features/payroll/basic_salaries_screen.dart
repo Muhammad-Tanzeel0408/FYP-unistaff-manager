@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../services/api_service.dart';
 import '../../models/department.dart';
+import '../../models/employee.dart';
 import '../../models/salary_master.dart';
 import '../../widgets/custom_text_field.dart';
 
@@ -14,13 +14,16 @@ class BasicSalariesScreen extends StatefulWidget {
 
 class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
   bool _isLoading = true;
+  bool _isLoadingSalary = false;
   bool _isSaving = false;
+
   List<Department> _departments = [];
-  List<SalaryMaster> _salaryMasters = [];
-  List<SalaryMaster> _filteredGrades = [];
+  List<Employee> _allEmployees = [];
+  List<Employee> _filteredEmployees = [];
+  SalaryMaster? _employeeSalary;
 
   Department? _selectedDepartment;
-  SalaryMaster? _selectedGrade;
+  Employee? _selectedEmployee;
 
   // Editing controllers
   final _basicController = TextEditingController();
@@ -43,31 +46,14 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
       final apiService = ApiService();
       final results = await Future.wait([
         apiService.getDepartments(),
-        apiService.getSalaryMasters(),
+        apiService.getUsers(),
       ]);
-
-      final selectedDeptId = _selectedDepartment?.id;
-      final selectedGradeId = _selectedGrade?.id;
 
       setState(() {
         _departments = results[0] as List<Department>;
-        _salaryMasters = results[1] as List<SalaryMaster>;
-        _filteredGrades = _salaryMasters;
+        _allEmployees = results[1] as List<Employee>;
+        _filteredEmployees = _allEmployees;
         _isLoading = false;
-
-        // Restore selections by ID after reload
-        if (selectedDeptId != null) {
-          _selectedDepartment = _departments.cast<Department?>().firstWhere(
-            (d) => d?.id == selectedDeptId,
-            orElse: () => null,
-          );
-        }
-        if (selectedGradeId != null) {
-          _selectedGrade = _salaryMasters.cast<SalaryMaster?>().firstWhere(
-            (g) => g?.id == selectedGradeId,
-            orElse: () => null,
-          );
-        }
       });
     } catch (e) {
       setState(() => _isLoading = false);
@@ -82,28 +68,70 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
     }
   }
 
+  Future<void> _loadEmployeeSalary() async {
+    if (_selectedEmployee == null) return;
+
+    setState(() => _isLoadingSalary = true);
+    try {
+      final apiService = ApiService();
+      final salaryMasters = await apiService.getSalaryMasters();
+
+      // Find salary master for this employee
+      final employeeSalary = salaryMasters.cast<SalaryMaster?>().firstWhere(
+        (s) => s?.userId?.toString() == _selectedEmployee!.id,
+        orElse: () => null,
+      );
+
+      setState(() {
+        _employeeSalary = employeeSalary;
+        _isLoadingSalary = false;
+        if (employeeSalary != null) {
+          _basicController.text = employeeSalary.basic.toStringAsFixed(2);
+          _isActive = employeeSalary.isActive;
+        } else {
+          _clearForm();
+        }
+      });
+    } catch (e) {
+      setState(() => _isLoadingSalary = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error loading salary: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
   void _onDepartmentChanged(Department? department) {
     setState(() {
       _selectedDepartment = department;
-      _selectedGrade = null;
+      _selectedEmployee = null;
+      _employeeSalary = null;
       _clearForm();
 
-      // Filter grades based on department type if needed
-      // For now, show all grades regardless of department
-      _filteredGrades = _salaryMasters;
+      if (department != null) {
+        _filteredEmployees = _allEmployees
+            .where((emp) => emp.departmentId == department.id)
+            .toList();
+      } else {
+        _filteredEmployees = _allEmployees;
+      }
     });
   }
 
-  void _onGradeChanged(SalaryMaster? grade) {
+  void _onEmployeeChanged(Employee? employee) {
     setState(() {
-      _selectedGrade = grade;
-      if (grade != null) {
-        _basicController.text = grade.basic.toStringAsFixed(2);
-        _isActive = grade.isActive;
-      } else {
-        _clearForm();
-      }
+      _selectedEmployee = employee;
+      _employeeSalary = null;
+      _clearForm();
     });
+
+    if (employee != null) {
+      _loadEmployeeSalary();
+    }
   }
 
   void _clearForm() {
@@ -112,7 +140,7 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
   }
 
   Future<void> _saveChanges() async {
-    if (_selectedGrade == null) return;
+    if (_selectedEmployee == null) return;
 
     final basic = double.tryParse(_basicController.text);
 
@@ -130,38 +158,49 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
 
     try {
       final apiService = ApiService();
-      final data = {
-        'gradeId': _selectedGrade!.gradeId,
-        'userId': _selectedGrade!.userId,
-        'basic': basic,
-        'effectiveAt': _selectedGrade!.effectiveAt.toIso8601String(),
-        'isActive': _isActive,
-      };
 
-      await apiService.updateSalaryMaster(_selectedGrade!.id.toString(), data);
+      if (_employeeSalary != null) {
+        // Update existing salary master
+        final data = {
+          'gradeId': _employeeSalary!.gradeId,
+          'userId': int.parse(_selectedEmployee!.id),
+          'basic': basic,
+          'effectiveAt': _employeeSalary!.effectiveAt.toIso8601String(),
+          'isActive': _isActive,
+        };
+
+        await apiService.updateSalaryMaster(
+          _employeeSalary!.id.toString(),
+          data,
+        );
+      } else {
+        // Create new salary master for employee
+        final data = {
+          'userId': int.parse(_selectedEmployee!.id),
+          'basic': basic,
+          'effectiveAt': DateTime.now().toIso8601String(),
+          'isActive': _isActive,
+        };
+
+        await apiService.createSalaryMaster(data);
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Basic salary updated successfully'),
+            content: Text('Basic salary saved successfully'),
             backgroundColor: Colors.green,
           ),
         );
 
-        // Reload data to refresh the list
-        await _loadData();
-
-        // Update form with new values from reloaded data
-        if (_selectedGrade != null) {
-          _basicController.text = _selectedGrade!.basic.toStringAsFixed(2);
-          _isActive = _selectedGrade!.isActive;
-        }
+        // Reload salary data
+        await _loadEmployeeSalary();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error updating salary: ${e.toString()}'),
+            content: Text('Error saving salary: ${e.toString()}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -193,7 +232,7 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Select Grade',
+                            'Select Employee',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -226,27 +265,27 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
 
                           const SizedBox(height: 16),
 
-                          // Grade Dropdown
-                          DropdownButtonFormField<SalaryMaster>(
-                            value: _selectedGrade,
+                          // Employee Dropdown
+                          DropdownButtonFormField<Employee>(
+                            value: _selectedEmployee,
                             decoration: const InputDecoration(
-                              labelText: 'Grade / Scale',
+                              labelText: 'Employee',
                               border: OutlineInputBorder(),
-                              prefixIcon: Icon(Icons.grade),
+                              prefixIcon: Icon(Icons.person),
                             ),
                             items: [
-                              const DropdownMenuItem<SalaryMaster>(
+                              const DropdownMenuItem<Employee>(
                                 value: null,
-                                child: Text('Select a Grade'),
+                                child: Text('Select an Employee'),
                               ),
-                              ..._filteredGrades.map(
-                                (grade) => DropdownMenuItem(
-                                  value: grade,
-                                  child: Text(grade.gradeName),
+                              ..._filteredEmployees.map(
+                                (emp) => DropdownMenuItem(
+                                  value: emp,
+                                  child: Text(emp.name),
                                 ),
                               ),
                             ],
-                            onChanged: _onGradeChanged,
+                            onChanged: _onEmployeeChanged,
                           ),
                         ],
                       ),
@@ -255,8 +294,45 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
 
                   const SizedBox(height: 24),
 
-                  // Grade Details Card
-                  if (_selectedGrade != null) ...[
+                  // Loading indicator for salary
+                  if (_isLoadingSalary)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(32.0),
+                        child: CircularProgressIndicator(),
+                      ),
+                    ),
+
+                  // Employee Salary Form
+                  if (_selectedEmployee != null && !_isLoadingSalary) ...[
+                    // No salary record warning
+                    if (_employeeSalary == null)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 16),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.yellow.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.yellow.shade600),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.warning_amber,
+                              color: Colors.yellow.shade800,
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Text(
+                                'No salary record exists for this employee yet. Fill in the basic salary below to create one.',
+                                style: TextStyle(fontSize: 13),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    // Edit Form Card
                     Card(
                       elevation: 2,
                       child: Padding(
@@ -267,100 +343,30 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
-                                  'Grade Details',
-                                  style: TextStyle(
+                                Text(
+                                  _employeeSalary != null
+                                      ? 'Edit Basic Salary'
+                                      : 'Set Basic Salary',
+                                  style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                Chip(
-                                  label: Text(
-                                    _selectedGrade!.isActive
-                                        ? 'Active'
-                                        : 'Inactive',
-                                    style: const TextStyle(color: Colors.white),
+                                if (_employeeSalary != null)
+                                  Chip(
+                                    label: Text(
+                                      _employeeSalary!.isActive
+                                          ? 'Active'
+                                          : 'Inactive',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    backgroundColor: _employeeSalary!.isActive
+                                        ? Colors.green
+                                        : Colors.grey,
                                   ),
-                                  backgroundColor: _selectedGrade!.isActive
-                                      ? Colors.green
-                                      : Colors.grey,
-                                ),
                               ],
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Info Grid
-                            _buildInfoRow('Grade', _selectedGrade!.gradeName),
-                            _buildInfoRow(
-                              'Effective From',
-                              DateFormat(
-                                'dd MMM yyyy',
-                              ).format(_selectedGrade!.effectiveAt),
-                            ),
-                            _buildInfoRow(
-                              'Total Allowances',
-                              'Rs. ${_selectedGrade!.totalAllowances.toStringAsFixed(2)}',
-                            ),
-                            if (_selectedGrade!.allowances != null &&
-                                _selectedGrade!.allowances!.isNotEmpty) ...[
-                              const Divider(height: 24),
-                              const Text(
-                                'Allowances Breakdown:',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              ..._selectedGrade!.allowances!.map(
-                                (allowance) => Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 4,
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        '  • ${allowance.name}',
-                                        style: const TextStyle(
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                      Text(
-                                        allowance.isPercentage
-                                            ? '${allowance.amount}%'
-                                            : 'Rs. ${allowance.amount.toStringAsFixed(2)}',
-                                        style: const TextStyle(
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // Edit Form Card
-                    Card(
-                      elevation: 2,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Edit Basic Salary',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
                             ),
                             const SizedBox(height: 16),
 
@@ -373,35 +379,7 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
                                     decimal: true,
                                   ),
                               prefixIcon: Icons.account_balance_wallet,
-                            ),
-
-                            const SizedBox(height: 16),
-
-                            // Deductions Info Note
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Colors.orange.shade50,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: Colors.orange.shade200,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.info_outline,
-                                    color: Colors.orange.shade700,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  const Expanded(
-                                    child: Text(
-                                      'Deductions are managed separately and applied during salary slip generation.',
-                                      style: TextStyle(fontSize: 13),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                              enabled: !_isSaving,
                             ),
 
                             const SizedBox(height: 16),
@@ -411,47 +389,16 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
                               title: const Text('Active Status'),
                               subtitle: Text(
                                 _isActive
-                                    ? 'This grade is currently active'
-                                    : 'This grade is currently inactive',
+                                    ? 'This salary record is currently active'
+                                    : 'This salary record is currently inactive',
                               ),
                               value: _isActive,
-                              onChanged: (value) {
-                                setState(() => _isActive = value);
-                              },
+                              onChanged: _isSaving
+                                  ? null
+                                  : (value) {
+                                      setState(() => _isActive = value);
+                                    },
                               contentPadding: EdgeInsets.zero,
-                            ),
-
-                            const SizedBox(height: 24),
-
-                            // Calculated Net Pay Preview
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: Colors.blue.shade50,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.blue.shade200),
-                              ),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  const Text(
-                                    'Estimated Gross Pay:',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Rs. ${_calculateGrossPay().toStringAsFixed(2)}',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 18,
-                                      color: Colors.blue.shade700,
-                                    ),
-                                  ),
-                                ],
-                              ),
                             ),
 
                             const SizedBox(height: 24),
@@ -475,9 +422,11 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
                                           color: Colors.white,
                                         ),
                                       )
-                                    : const Text(
-                                        'Save Changes',
-                                        style: TextStyle(fontSize: 16),
+                                    : Text(
+                                        _employeeSalary != null
+                                            ? 'Save Changes'
+                                            : 'Create Salary Record',
+                                        style: const TextStyle(fontSize: 16),
                                       ),
                               ),
                             ),
@@ -501,7 +450,7 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
                               ),
                               const SizedBox(height: 16),
                               Text(
-                                'Select a grade to view and edit basic salary',
+                                'Select an employee to view and edit basic salary',
                                 style: TextStyle(
                                   fontSize: 16,
                                   color: Colors.grey.shade600,
@@ -518,30 +467,5 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
               ),
             ),
     );
-  }
-
-  Widget _buildInfoRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontWeight: FontWeight.w500,
-              color: Colors.grey,
-            ),
-          ),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
-        ],
-      ),
-    );
-  }
-
-  double _calculateGrossPay() {
-    final basic = double.tryParse(_basicController.text) ?? 0;
-    final allowances = _selectedGrade?.totalAllowances ?? 0;
-    return basic + allowances;
   }
 }

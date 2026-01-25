@@ -1,34 +1,31 @@
+import 'salary_deduction.dart';
+
 class Allowance {
   final int id;
-  final int salaryStructureId;
+  final int? salaryStructureId;
   final String name;
   final double amount;
   final bool isPercentage;
   final DateTime? createdAt;
-  final SalaryStructureRef? salaryStructure;
 
   Allowance({
     required this.id,
-    required this.salaryStructureId,
+    this.salaryStructureId,
     required this.name,
     required this.amount,
     required this.isPercentage,
     this.createdAt,
-    this.salaryStructure,
   });
 
   factory Allowance.fromJson(Map<String, dynamic> json) {
     return Allowance(
       id: json['id'] ?? 0,
-      salaryStructureId: json['salaryStructureId'] ?? 0,
+      salaryStructureId: json['salaryStructureId'],
       name: json['name'] ?? '',
       amount: double.tryParse(json['amount']?.toString() ?? '0') ?? 0,
       isPercentage: json['isPercentage'] ?? false,
       createdAt: json['createdAt'] != null
           ? DateTime.parse(json['createdAt'])
-          : null,
-      salaryStructure: json['salaryStructure'] != null
-          ? SalaryStructureRef.fromJson(json['salaryStructure'])
           : null,
     );
   }
@@ -42,34 +39,112 @@ class Allowance {
       'isPercentage': isPercentage,
     };
   }
-}
 
-class GradeRef {
-  final int id;
-  final String name;
-
-  GradeRef({required this.id, required this.name});
-
-  factory GradeRef.fromJson(Map<String, dynamic> json) {
-    return GradeRef(id: json['id'] ?? 0, name: json['name'] ?? '');
+  Allowance copyWith({
+    int? id,
+    int? salaryStructureId,
+    String? name,
+    double? amount,
+    bool? isPercentage,
+    DateTime? createdAt,
+  }) {
+    return Allowance(
+      id: id ?? this.id,
+      salaryStructureId: salaryStructureId ?? this.salaryStructureId,
+      name: name ?? this.name,
+      amount: amount ?? this.amount,
+      isPercentage: isPercentage ?? this.isPercentage,
+      createdAt: createdAt ?? this.createdAt,
+    );
   }
 }
 
-class SalaryStructureRef {
+class GradeInfo {
   final int id;
-  final int gradeId;
-  final GradeRef? grade;
+  final String name;
 
-  SalaryStructureRef({required this.id, required this.gradeId, this.grade});
+  GradeInfo({required this.id, required this.name});
 
-  // Helper to get grade name
-  String get gradeName => grade?.name ?? 'Grade $gradeId';
+  factory GradeInfo.fromJson(Map<String, dynamic> json) {
+    return GradeInfo(id: json['id'] ?? 0, name: json['name'] ?? '');
+  }
+}
 
-  factory SalaryStructureRef.fromJson(Map<String, dynamic> json) {
-    return SalaryStructureRef(
+class SalaryStructureInfo {
+  final int id;
+  final double basic;
+  final GradeInfo? grade;
+  final DateTime? effectiveAt;
+
+  SalaryStructureInfo({
+    required this.id,
+    required this.basic,
+    this.grade,
+    this.effectiveAt,
+  });
+
+  factory SalaryStructureInfo.fromJson(Map<String, dynamic> json) {
+    return SalaryStructureInfo(
       id: json['id'] ?? 0,
-      gradeId: json['gradeId'] ?? 0,
-      grade: json['grade'] != null ? GradeRef.fromJson(json['grade']) : null,
+      basic: double.tryParse(json['basic']?.toString() ?? '0') ?? 0,
+      grade: json['grade'] != null ? GradeInfo.fromJson(json['grade']) : null,
+      effectiveAt: json['effectiveAt'] != null
+          ? DateTime.parse(json['effectiveAt'])
+          : null,
+    );
+  }
+
+  int? get gradeId => grade?.id;
+}
+
+class UserAllowancesResponse {
+  final int userId;
+  final SalaryStructureInfo? salaryStructure;
+  final List<Allowance> allowances;
+
+  UserAllowancesResponse({
+    required this.userId,
+    this.salaryStructure,
+    required this.allowances,
+  });
+
+  factory UserAllowancesResponse.fromJson(Map<String, dynamic> json) {
+    return UserAllowancesResponse(
+      userId: json['userId'] ?? 0,
+      salaryStructure: json['salaryStructure'] != null
+          ? SalaryStructureInfo.fromJson(json['salaryStructure'])
+          : null,
+      allowances:
+          (json['allowances'] as List<dynamic>?)
+              ?.map((e) => Allowance.fromJson(e))
+              .toList() ??
+          [],
+    );
+  }
+}
+
+class UserDeductionsResponse {
+  final int userId;
+  final SalaryStructureInfo? salaryStructure;
+  final List<SalaryDeduction> deductions;
+
+  UserDeductionsResponse({
+    required this.userId,
+    this.salaryStructure,
+    required this.deductions,
+  });
+
+  factory UserDeductionsResponse.fromJson(Map<String, dynamic> json) {
+    return UserDeductionsResponse(
+      userId: json['userId'] ?? 0,
+      salaryStructure: json['salaryStructure'] != null
+          ? SalaryStructureInfo.fromJson(json['salaryStructure'])
+          : null,
+      deductions:
+          (json['deductions'] as List<dynamic>?)
+              ?.map((e) => SalaryDeduction.fromJson(e))
+              .toList() ??
+          [],
     );
   }
 }

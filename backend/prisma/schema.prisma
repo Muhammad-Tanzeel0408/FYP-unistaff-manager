@@ -162,15 +162,16 @@ model SalaryStructure {
   user        User?    @relation(fields: [userId], references: [id])
 
   allowances  Allowance[]
+  deductions  SalaryDeduction[]
   slips       SalarySlip[]
 }
 
 model Allowance {
   id                Int      @id @default(autoincrement())
   salaryStructureId Int
-  name              String   // e.g., "House Rent", "Medical", "Transport", etc.
+  name              String
   amount            Decimal  @db.Decimal(8,2)
-  isPercentage      Boolean  @default(false) // true if it's a percentage of basic salary
+  isPercentage      Boolean  @default(false)
   createdAt         DateTime @default(now())
 
   salaryStructure   SalaryStructure @relation(fields: [salaryStructureId], references: [id], onDelete: Cascade)
@@ -184,11 +185,14 @@ enum DeductionType {
 }
 
 model SalaryDeduction {
-  id          Int      @id @default(autoincrement())
-  type        DeductionType
-  name        String
-  amount      Decimal  @db.Decimal(8,2)
-  isPercentage Boolean @default(false) // true if it's a percentage of basic salary
+  id                Int      @id @default(autoincrement())
+  salaryStructureId Int
+  type              DeductionType
+  name              String
+  amount            Decimal  @db.Decimal(8,2)
+  isPercentage      Boolean @default(false)
+
+  salaryStructure   SalaryStructure @relation(fields: [salaryStructureId], references: [id], onDelete: Cascade)
 }
 
 model SalarySlip {

@@ -8,36 +8,24 @@ class PayrollScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final payrollModules = [
       _PayrollModule(
-        title: 'Manage Allowances',
-        icon: Icons.card_giftcard,
-        route: '/payroll/manage-allowances',
-      ),
-      _PayrollModule(
         title: 'Basic Salaries',
         icon: Icons.account_balance_wallet,
         route: '/payroll/basic-salaries',
       ),
       _PayrollModule(
         title: 'Employee Allowances',
-        icon: Icons.person_add_alt,
+        icon: Icons.card_giftcard,
         route: '/payroll/employee-allowances',
       ),
       _PayrollModule(
-        title: 'Manage Deductions',
-        icon: Icons.remove_circle_outline,
-        route: '/payroll/manage-deductions',
-      ),
-      _PayrollModule(
         title: 'Employee Deductions',
-        icon: Icons.person_remove_alt_1,
+        icon: Icons.remove_circle_outline,
         route: '/payroll/employee-deductions',
       ),
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Payroll'),
-      ),
+      appBar: AppBar(title: const Text('Payroll')),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: GridView.builder(
@@ -89,9 +77,7 @@ class _PayrollCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
@@ -100,11 +86,7 @@ class _PayrollCard extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                size: 48,
-                color: Theme.of(context).primaryColor,
-              ),
+              Icon(icon, size: 48, color: Theme.of(context).primaryColor),
               const SizedBox(height: 12),
               Text(
                 title,

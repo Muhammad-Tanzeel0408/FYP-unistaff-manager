@@ -42,13 +42,24 @@ export const createSalaryMaster = async (
   try {
     const { gradeId, userId, basic, effectiveAt, isActive, allowances } = req.body;
 
-    // Verify grade exists
-    const grade = await prisma.grades.findUnique({
-      where: { id: parseInt(gradeId) },
-    });
-
-    if (!grade) {
-      return next(new AppError('Grade not found', 404));
+    // Determine gradeId - use provided or get lowest grade
+    let finalGradeId: number;
+    if (gradeId) {
+      const grade = await prisma.grades.findUnique({
+        where: { id: parseInt(gradeId) },
+      });
+      if (!grade) {
+        return next(new AppError('Grade not found', 404));
+      }
+      finalGradeId = parseInt(gradeId);
+    } else {
+      const lowestGrade = await prisma.grades.findFirst({
+        orderBy: { id: 'asc' },
+      });
+      if (!lowestGrade) {
+        return next(new AppError('No grades found in the system', 404));
+      }
+      finalGradeId = lowestGrade.id;
     }
 
     // Verify user exists if userId is provided
@@ -65,7 +76,7 @@ export const createSalaryMaster = async (
       // Create salary structure
       const salaryStructure = await tx.salaryStructure.create({
         data: {
-          gradeId: parseInt(gradeId),
+          gradeId: finalGradeId,
           userId: userId ? parseInt(userId) : null,
           basic: parseFloat(basic),
           effectiveAt: new Date(effectiveAt),

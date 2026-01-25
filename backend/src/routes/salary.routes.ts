@@ -16,8 +16,8 @@ salaryRoutes.get(
 salaryRoutes.post(
   '/salary-masters',
   [
-    body('gradeId').isInt().withMessage('Grade ID is required'),
-    body('userId').optional().isInt().withMessage('User ID must be an integer'),
+    body('gradeId').optional().isInt().withMessage('Grade ID is required'),
+    body('userId').isInt().withMessage('User ID must be an integer'),
     body('basic').isNumeric().withMessage('Basic must be a number'),
     body('effectiveAt').isISO8601().withMessage('Valid effectiveAt date is required'),
     body('allowances').optional().isArray().withMessage('Allowances must be an array'),

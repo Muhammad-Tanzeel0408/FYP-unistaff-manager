@@ -14,6 +14,7 @@ class Employee {
   final String? designationName;
   final String? employeeStatus;
   final String role;
+  final String? profileImage;
 
   Employee({
     required this.id,
@@ -31,6 +32,7 @@ class Employee {
     this.designationName,
     this.employeeStatus,
     required this.role,
+    this.profileImage,
   });
 
   factory Employee.fromJson(Map<String, dynamic> json) {
@@ -50,6 +52,7 @@ class Employee {
       designationName: json['designation']?['name'],
       employeeStatus: json['employeeStatus'],
       role: json['role'] ?? '',
+      profileImage: json['profileImagePath'] ?? json['profileImage'],
     );
   }
 

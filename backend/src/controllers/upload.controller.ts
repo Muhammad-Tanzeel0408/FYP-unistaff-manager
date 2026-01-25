@@ -29,7 +29,7 @@ export const uploadProfileImage = async (
     const filename = `${Date.now()}.${extension}`;
     const path = `profiles/${userIdInt}/${filename}`;
 
-    const { path: storagePath, error } = await uploadFile(bucket, path, file);
+    const { publicUrl, error } = await uploadFile(bucket, path, file);
 
     if (error) {
       return next(new AppError(`Upload failed: ${error.message}`, 400));
@@ -37,18 +37,11 @@ export const uploadProfileImage = async (
 
     await prisma.user.update({
       where: { id: userIdInt },
-      data: { profileImagePath: storagePath },
+      data: { profileImagePath: publicUrl },
     });
 
-    const { url, error: urlError } = await getSignedUrl(bucket, storagePath, 3600);
-
-    if (urlError) {
-      return next(new AppError(`Failed to generate signed URL: ${urlError.message}`, 400));
-    }
-
     res.json({
-      path: storagePath,
-      signedUrl: url,
+      url: publicUrl,
     });
   } catch (error) {
     next(error);

@@ -113,13 +113,13 @@ export const update = async (
       const filename = `${Date.now()}.${extension}`;
       const path = `profiles/${targetUserId}/${filename}`;
 
-      const { path: storagePath, error: uploadError } = await uploadFile(bucket, path, file);
+      const { publicUrl, error: uploadError } = await uploadFile(bucket, path, file);
 
       if (uploadError) {
         return next(new AppError(`Profile image upload failed: ${uploadError.message}`, 400));
       }
 
-      profileImagePath = storagePath;
+      profileImagePath = publicUrl;
     }
 
     // Validate role uniqueness constraints for admin updates
@@ -326,6 +326,7 @@ export const create = async (
   next: NextFunction,
 ) => {
   try {
+    const file = (req as any).file; // File from multer
     const {
       name,
       fatherName,
@@ -390,6 +391,26 @@ export const create = async (
       return next(new AppError(`Failed to create user in Supabase: ${authError?.message || 'Unknown error'}`, 400));
     }
 
+    // Handle profile image upload if provided
+    let profileImagePath: string | undefined;
+    if (file) {
+      const bucket = process.env.SUPABASE_BUCKET_PROFILES || 'profiles';
+      const extension = file.originalname.split('.').pop();
+      const filename = `${Date.now()}.${extension}`;
+      const tempUserId = `temp_${authData.user.id}`;
+      const path = `profiles/${tempUserId}/${filename}`;
+
+      const { publicUrl, error: uploadError } = await uploadFile(bucket, path, file);
+
+      if (uploadError) {
+        // Rollback Supabase user if image upload fails
+        await supabase.auth.admin.deleteUser(authData.user.id);
+        return next(new AppError(`Profile image upload failed: ${uploadError.message}`, 400));
+      }
+
+      profileImagePath = publicUrl;
+    }
+
     const result = await prisma.$transaction(async (tx: PrismaClient) => {
       const user = await tx.user.create({
         data: {
@@ -414,6 +435,7 @@ export const create = async (
           mobileNumber,
           address,
           employeeStatus,
+          profileImagePath,
         },
       });
 

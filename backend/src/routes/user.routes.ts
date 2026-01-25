@@ -13,11 +13,20 @@ const upload = multer({
     fileSize: 5 * 1024 * 1024, // 5MB
   },
   fileFilter: (req, file, cb) => {
-    const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
+    const allowedMimeTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/jpg',
+      'image/webp',
+      'image/gif',
+      'image/bmp',
+      'image/svg+xml',
+      'image/avif',
+    ];
     if (allowedMimeTypes.includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(new Error('Invalid file type. Only images are allowed.'));
+      cb(new Error(`Invalid file type: ${file.mimetype}. Only images are allowed.`));
     }
   },
 });
@@ -64,6 +73,7 @@ userRoutes.get(
 // Admin operations: Create user
 userRoutes.post(
   '/',
+  upload.single('profileImage'),
   [
     body('name').notEmpty().withMessage('Name is required'),
     body('designationId').notEmpty().withMessage('Designation ID is required'),

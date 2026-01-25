@@ -60,15 +60,14 @@ class _AllowancesScreenState extends State<AllowancesScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CustomTextField(
-                  label: 'Name',
-                  controller: nameController,
-                ),
+                CustomTextField(label: 'Name', controller: nameController),
                 const SizedBox(height: 16),
                 CustomTextField(
                   label: 'Amount',
                   controller: amountController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 if (allowance == null) ...[
@@ -81,9 +80,11 @@ class _AllowancesScreenState extends State<AllowancesScreen> {
                 ],
                 SwitchListTile(
                   title: const Text('Is Percentage'),
-                  subtitle: Text(isPercentage 
-                      ? 'Amount is a percentage of base salary' 
-                      : 'Amount is a fixed value'),
+                  subtitle: Text(
+                    isPercentage
+                        ? 'Amount is a percentage of base salary'
+                        : 'Amount is a fixed value',
+                  ),
                   value: isPercentage,
                   onChanged: (value) {
                     setDialogState(() => isPercentage = value);
@@ -131,7 +132,8 @@ class _AllowancesScreenState extends State<AllowancesScreen> {
                   return;
                 }
 
-                if (allowance == null && salaryStructureIdController.text.isEmpty) {
+                if (allowance == null &&
+                    salaryStructureIdController.text.isEmpty) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Salary Structure ID is required'),
@@ -145,7 +147,9 @@ class _AllowancesScreenState extends State<AllowancesScreen> {
                   final apiService = ApiService();
 
                   if (allowance == null) {
-                    final salaryStructureId = int.tryParse(salaryStructureIdController.text);
+                    final salaryStructureId = int.tryParse(
+                      salaryStructureIdController.text,
+                    );
                     if (salaryStructureId == null) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
@@ -169,7 +173,10 @@ class _AllowancesScreenState extends State<AllowancesScreen> {
                       'amount': amount,
                       'isPercentage': isPercentage,
                     };
-                    await apiService.updateAllowance(allowance.id.toString(), data);
+                    await apiService.updateAllowance(
+                      allowance.id.toString(),
+                      data,
+                    );
                   }
 
                   if (context.mounted) {
@@ -177,9 +184,11 @@ class _AllowancesScreenState extends State<AllowancesScreen> {
                     _loadAllowances();
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(allowance == null
-                            ? 'Allowance added successfully'
-                            : 'Allowance updated successfully'),
+                        content: Text(
+                          allowance == null
+                              ? 'Allowance added successfully'
+                              : 'Allowance updated successfully',
+                        ),
                         backgroundColor: Colors.green,
                       ),
                     );
@@ -252,9 +261,7 @@ class _AllowancesScreenState extends State<AllowancesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Manage Allowances'),
-      ),
+      appBar: AppBar(title: const Text('Manage Allowances')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -272,23 +279,10 @@ class _AllowancesScreenState extends State<AllowancesScreen> {
                           ),
                           child: ListTile(
                             title: Text(allowance.name),
-                            subtitle: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  allowance.isPercentage
-                                      ? '${allowance.amount}% of base salary'
-                                      : 'Rs. ${allowance.amount.toStringAsFixed(2)}',
-                                ),
-                                if (allowance.salaryStructure != null)
-                                  Text(
-                                    'Grade: ${allowance.salaryStructure!.gradeName}',
-                                    style: TextStyle(
-                                      color: Colors.grey.shade600,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                              ],
+                            subtitle: Text(
+                              allowance.isPercentage
+                                  ? '${allowance.amount}% of base salary'
+                                  : 'Rs. ${allowance.amount.toStringAsFixed(2)}',
                             ),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,

@@ -143,8 +143,9 @@ async function main() {
   const existingSalary1 = await prisma.salaryStructure.findFirst({
     where: { gradeId: gradeBPS21.id, userId: null, isActive: true },
   });
+  let salary1: any;
   if (!existingSalary1) {
-    const salary1 = await prisma.salaryStructure.create({
+    salary1 = await prisma.salaryStructure.create({
       data: {
         gradeId: gradeBPS21.id,
         basic: 150000,
@@ -176,13 +177,57 @@ async function main() {
         },
       ],
     });
+
+    // Create deductions for BPS-21
+    await prisma.salaryDeduction.createMany({
+      data: [
+        {
+          salaryStructureId: salary1.id,
+          type: DeductionType.Tax,
+          name: 'Income Tax',
+          amount: 10,
+          isPercentage: true,
+        },
+        {
+          salaryStructureId: salary1.id,
+          type: DeductionType.ProvidentFund,
+          name: 'General Provident Fund (GPF)',
+          amount: 5,
+          isPercentage: true,
+        },
+        {
+          salaryStructureId: salary1.id,
+          type: DeductionType.ProvidentFund,
+          name: 'Benevolent Fund',
+          amount: 2,
+          isPercentage: true,
+        },
+        {
+          salaryStructureId: salary1.id,
+          type: DeductionType.Other,
+          name: 'Group Insurance',
+          amount: 500,
+          isPercentage: false,
+        },
+        {
+          salaryStructureId: salary1.id,
+          type: DeductionType.Other,
+          name: 'Professional Tax',
+          amount: 200,
+          isPercentage: false,
+        },
+      ],
+    });
+  } else {
+    salary1 = existingSalary1;
   }
 
   const existingSalary2 = await prisma.salaryStructure.findFirst({
     where: { gradeId: gradeBPS18.id, userId: null, isActive: true },
   });
+  let salary2: any;
   if (!existingSalary2) {
-    const salary2 = await prisma.salaryStructure.create({
+    salary2 = await prisma.salaryStructure.create({
       data: {
         gradeId: gradeBPS18.id,
         basic: 100000,
@@ -214,13 +259,57 @@ async function main() {
         },
       ],
     });
+
+    // Create deductions for BPS-18
+    await prisma.salaryDeduction.createMany({
+      data: [
+        {
+          salaryStructureId: salary2.id,
+          type: DeductionType.Tax,
+          name: 'Income Tax',
+          amount: 10,
+          isPercentage: true,
+        },
+        {
+          salaryStructureId: salary2.id,
+          type: DeductionType.ProvidentFund,
+          name: 'General Provident Fund (GPF)',
+          amount: 5,
+          isPercentage: true,
+        },
+        {
+          salaryStructureId: salary2.id,
+          type: DeductionType.ProvidentFund,
+          name: 'Benevolent Fund',
+          amount: 2,
+          isPercentage: true,
+        },
+        {
+          salaryStructureId: salary2.id,
+          type: DeductionType.Other,
+          name: 'Group Insurance',
+          amount: 500,
+          isPercentage: false,
+        },
+        {
+          salaryStructureId: salary2.id,
+          type: DeductionType.Other,
+          name: 'Professional Tax',
+          amount: 200,
+          isPercentage: false,
+        },
+      ],
+    });
+  } else {
+    salary2 = existingSalary2;
   }
 
   const existingSalary3 = await prisma.salaryStructure.findFirst({
     where: { gradeId: gradeBPS19.id, userId: null, isActive: true },
   });
+  let salary3: any;
   if (!existingSalary3) {
-    const salary3 = await prisma.salaryStructure.create({
+    salary3 = await prisma.salaryStructure.create({
       data: {
         gradeId: gradeBPS19.id,
         basic: 120000,
@@ -252,13 +341,57 @@ async function main() {
         },
       ],
     });
+
+    // Create deductions for BPS-19
+    await prisma.salaryDeduction.createMany({
+      data: [
+        {
+          salaryStructureId: salary3.id,
+          type: DeductionType.Tax,
+          name: 'Income Tax',
+          amount: 10,
+          isPercentage: true,
+        },
+        {
+          salaryStructureId: salary3.id,
+          type: DeductionType.ProvidentFund,
+          name: 'General Provident Fund (GPF)',
+          amount: 5,
+          isPercentage: true,
+        },
+        {
+          salaryStructureId: salary3.id,
+          type: DeductionType.ProvidentFund,
+          name: 'Benevolent Fund',
+          amount: 2,
+          isPercentage: true,
+        },
+        {
+          salaryStructureId: salary3.id,
+          type: DeductionType.Other,
+          name: 'Group Insurance',
+          amount: 500,
+          isPercentage: false,
+        },
+        {
+          salaryStructureId: salary3.id,
+          type: DeductionType.Other,
+          name: 'Professional Tax',
+          amount: 200,
+          isPercentage: false,
+        },
+      ],
+    });
+  } else {
+    salary3 = existingSalary3;
   }
 
   const existingSalary4 = await prisma.salaryStructure.findFirst({
     where: { gradeId: gradeBPS22.id, userId: null, isActive: true },
   });
+  let salary4: any;
   if (!existingSalary4) {
-    const salary4 = await prisma.salaryStructure.create({
+    salary4 = await prisma.salaryStructure.create({
       data: {
         gradeId: gradeBPS22.id,
         basic: 200000,
@@ -290,57 +423,52 @@ async function main() {
         },
       ],
     });
-  }
 
-  console.log('Created salary structures');
-
-  // Create Salary Deductions
-  const salaryDeductions = [
-    {
-      type: DeductionType.Tax,
-      name: 'Income Tax',
-      amount: 10,
-      isPercentage: true,
-    },
-    {
-      type: DeductionType.ProvidentFund,
-      name: 'General Provident Fund (GPF)',
-      amount: 5,
-      isPercentage: true,
-    },
-    {
-      type: DeductionType.ProvidentFund,
-      name: 'Benevolent Fund',
-      amount: 2,
-      isPercentage: true,
-    },
-    {
-      type: DeductionType.Other,
-      name: 'Group Insurance',
-      amount: 500,
-      isPercentage: false,
-    },
-    {
-      type: DeductionType.Other,
-      name: 'Professional Tax',
-      amount: 200,
-      isPercentage: false,
-    },
-  ];
-
-  for (const deduction of salaryDeductions) {
-    const existingDeduction = await prisma.salaryDeduction.findFirst({
-      where: { name: deduction.name },
+    // Create deductions for BPS-22
+    await prisma.salaryDeduction.createMany({
+      data: [
+        {
+          salaryStructureId: salary4.id,
+          type: DeductionType.Tax,
+          name: 'Income Tax',
+          amount: 10,
+          isPercentage: true,
+        },
+        {
+          salaryStructureId: salary4.id,
+          type: DeductionType.ProvidentFund,
+          name: 'General Provident Fund (GPF)',
+          amount: 5,
+          isPercentage: true,
+        },
+        {
+          salaryStructureId: salary4.id,
+          type: DeductionType.ProvidentFund,
+          name: 'Benevolent Fund',
+          amount: 2,
+          isPercentage: true,
+        },
+        {
+          salaryStructureId: salary4.id,
+          type: DeductionType.Other,
+          name: 'Group Insurance',
+          amount: 500,
+          isPercentage: false,
+        },
+        {
+          salaryStructureId: salary4.id,
+          type: DeductionType.Other,
+          name: 'Professional Tax',
+          amount: 200,
+          isPercentage: false,
+        },
+      ],
     });
-
-    if (!existingDeduction) {
-      await prisma.salaryDeduction.create({
-        data: deduction,
-      });
-    }
+  } else {
+    salary4 = existingSalary4;
   }
 
-  console.log('Created salary deductions');
+  console.log('Created salary structures with allowances and deductions');
 
   // Create Leave Types
   const earnedLeave = await prisma.leaveType.upsert({
@@ -652,8 +780,8 @@ async function main() {
       isFirstLogin: false,
       designationId: desig2.id,
       departmentId: dept1.id,
-      name: 'John Doe',
-      fatherName: 'Jane Doe',
+      name: 'Tom Doe',
+      fatherName: 'John Doe',
       gender: 'Male',
       domicile: 'Karachi',
       cnic: '12345-1234567-1',
@@ -932,6 +1060,7 @@ async function main() {
       },
       include: {
         allowances: true,
+        deductions: true,
         grade: true,
       },
     });
@@ -946,6 +1075,7 @@ async function main() {
         },
         include: {
           allowances: true,
+          deductions: true,
           grade: true,
         },
       });
@@ -973,10 +1103,9 @@ async function main() {
 
       const basic = userSalaryStructure.basic.toNumber();
       
-      // Calculate deductions from SalaryDeduction table
-      const salaryDeductions = await prisma.salaryDeduction.findMany();
+      // Calculate deductions from the salary structure's deductions
       let totalDeductions = 0;
-      for (const deduction of salaryDeductions) {
+      for (const deduction of userSalaryStructure.deductions) {
         if (deduction.isPercentage) {
           totalDeductions += (basic * deduction.amount.toNumber()) / 100;
         } else {
@@ -1016,7 +1145,7 @@ async function main() {
   }
   console.log('Seeding completed!');
   console.log('\nSample accounts:');
-  console.log('HR: shayanahmed393@gmail.com / password123');
+  console.log('DirectorAccounts: shayanahmed393@gmail.com / password123');
   console.log('Director: director@example.com / password123');
   console.log('Teacher: tom@app.com / password123');
   console.log('HOD: ahmed@app.com / password123');

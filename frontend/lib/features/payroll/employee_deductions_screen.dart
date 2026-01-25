@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../services/api_service.dart';
 import '../../models/department.dart';
 import '../../models/employee.dart';
 import '../../models/salary_deduction.dart';
+import '../../models/allowance.dart';
+import '../../widgets/custom_text_field.dart';
 
 class EmployeeDeductionsScreen extends StatefulWidget {
   const EmployeeDeductionsScreen({super.key});
@@ -14,39 +17,37 @@ class EmployeeDeductionsScreen extends StatefulWidget {
 
 class _EmployeeDeductionsScreenState extends State<EmployeeDeductionsScreen> {
   bool _isLoading = true;
-  bool _isSaving = false;
+  bool _isLoadingDeductions = false;
 
   List<Department> _departments = [];
   List<Employee> _allEmployees = [];
   List<Employee> _filteredEmployees = [];
-  List<SalaryDeduction> _allDeductions = [];
+  List<SalaryDeduction> _employeeDeductions = [];
+  SalaryStructureInfo? _salaryStructure;
 
   Department? _selectedDepartment;
   Employee? _selectedEmployee;
 
-  // Selected deduction IDs for the employee
-  Set<int> _selectedDeductionIds = {};
+  final List<String> _deductionTypes = ['Tax', 'ProvidentFund', 'Other'];
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _loadInitialData();
   }
 
-  Future<void> _loadData() async {
+  Future<void> _loadInitialData() async {
     try {
       final apiService = ApiService();
       final results = await Future.wait([
         apiService.getDepartments(),
         apiService.getUsers(),
-        apiService.getSalaryDeductions(),
       ]);
 
       setState(() {
         _departments = results[0] as List<Department>;
         _allEmployees = results[1] as List<Employee>;
         _filteredEmployees = _allEmployees;
-        _allDeductions = results[2] as List<SalaryDeduction>;
         _isLoading = false;
       });
     } catch (e) {
@@ -62,11 +63,87 @@ class _EmployeeDeductionsScreenState extends State<EmployeeDeductionsScreen> {
     }
   }
 
+  Future<void> _loadEmployeeDeductions() async {
+    if (_selectedEmployee == null) return;
+
+    setState(() => _isLoadingDeductions = true);
+    try {
+      final apiService = ApiService();
+      final response = await apiService.getUserDeductions(
+        int.parse(_selectedEmployee!.id),
+      );
+      setState(() {
+        _employeeDeductions = response.deductions;
+        _salaryStructure = response.salaryStructure;
+        _isLoadingDeductions = false;
+      });
+    } catch (e) {
+      setState(() => _isLoadingDeductions = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error loading deductions: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _saveDeductions() async {
+    if (_selectedEmployee == null) return;
+
+    try {
+      final apiService = ApiService();
+      final deductionsData = _employeeDeductions
+          .map(
+            (d) => {
+              'type': d.type,
+              'name': d.name,
+              'amount': d.amount,
+              'isPercentage': d.isPercentage,
+            },
+          )
+          .toList();
+
+      final response = await apiService.setUserDeductions(
+        int.parse(_selectedEmployee!.id),
+        deductionsData,
+        basic: _salaryStructure?.basic,
+        gradeId: _salaryStructure?.gradeId,
+      );
+
+      setState(() {
+        _employeeDeductions = response.deductions;
+        _salaryStructure = response.salaryStructure;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Deductions saved successfully'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error saving deductions: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
   void _onDepartmentChanged(Department? department) {
     setState(() {
       _selectedDepartment = department;
       _selectedEmployee = null;
-      _selectedDeductionIds.clear();
+      _employeeDeductions.clear();
+      _salaryStructure = null;
 
       if (department != null) {
         _filteredEmployees = _allEmployees
@@ -81,49 +158,12 @@ class _EmployeeDeductionsScreenState extends State<EmployeeDeductionsScreen> {
   void _onEmployeeChanged(Employee? employee) {
     setState(() {
       _selectedEmployee = employee;
-      _selectedDeductionIds.clear();
-
-      if (employee != null) {
-        // By default, select all deductions (as per API - deductions apply to all salary slips)
-        _selectedDeductionIds = _allDeductions.map((d) => d.id).toSet();
-      }
+      _employeeDeductions.clear();
+      _salaryStructure = null;
     });
-  }
 
-  Future<void> _saveDeductions() async {
-    if (_selectedEmployee == null) return;
-
-    setState(() => _isSaving = true);
-
-    try {
-      // Note: According to the API, deductions are applied globally during salary slip generation
-      // This screen is for viewing/configuring which deductions apply to an employee
-      // In a real implementation, you might have an endpoint to customize deductions per employee
-      await Future.delayed(const Duration(milliseconds: 500));
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Deductions configuration saved for ${_selectedEmployee!.name}',
-            ),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error saving deductions: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
+    if (employee != null) {
+      _loadEmployeeDeductions();
     }
   }
 
@@ -166,10 +206,350 @@ class _EmployeeDeductionsScreenState extends State<EmployeeDeductionsScreen> {
     }
   }
 
+  Future<void> _showAddDeductionDialog() async {
+    if (_selectedEmployee == null) return;
+
+    final nameController = TextEditingController();
+    final amountController = TextEditingController();
+    String selectedType = 'Other';
+    bool isPercentage = false;
+    bool isSaving = false;
+
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Add Deduction'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: selectedType,
+                  decoration: const InputDecoration(
+                    labelText: 'Deduction Type',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: _deductionTypes.map((type) {
+                    return DropdownMenuItem(
+                      value: type,
+                      child: Text(_getTypeDisplayName(type)),
+                    );
+                  }).toList(),
+                  onChanged: isSaving
+                      ? null
+                      : (value) {
+                          setDialogState(() => selectedType = value ?? 'Other');
+                        },
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'Deduction Name',
+                  controller: nameController,
+                  hint: 'e.g., Income Tax, PF Contribution',
+                  enabled: !isSaving,
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'Amount',
+                  controller: amountController,
+                  hint: 'Enter amount',
+                  keyboardType: TextInputType.number,
+                  enabled: !isSaving,
+                ),
+                const SizedBox(height: 16),
+                CheckboxListTile(
+                  title: const Text('Is Percentage'),
+                  subtitle: Text(
+                    isPercentage
+                        ? 'Calculated as % of basic salary'
+                        : 'Fixed amount',
+                  ),
+                  value: isPercentage,
+                  onChanged: isSaving
+                      ? null
+                      : (value) {
+                          setDialogState(() => isPercentage = value ?? false);
+                        },
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: isSaving ? null : () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      if (nameController.text.trim().isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Please enter deduction name'),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                        return;
+                      }
+
+                      final amount = double.tryParse(amountController.text);
+                      if (amount == null || amount <= 0) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Please enter a valid amount'),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                        return;
+                      }
+
+                      setDialogState(() => isSaving = true);
+
+                      try {
+                        final newDeduction = SalaryDeduction(
+                          id: 0,
+                          type: selectedType,
+                          name: nameController.text.trim(),
+                          amount: amount,
+                          isPercentage: isPercentage,
+                        );
+
+                        final apiService = ApiService();
+                        final deductionsData = [
+                          ..._employeeDeductions.map(
+                            (d) => {
+                              'type': d.type,
+                              'name': d.name,
+                              'amount': d.amount,
+                              'isPercentage': d.isPercentage,
+                            },
+                          ),
+                          {
+                            'type': newDeduction.type,
+                            'name': newDeduction.name,
+                            'amount': newDeduction.amount,
+                            'isPercentage': newDeduction.isPercentage,
+                          },
+                        ];
+
+                        final response = await apiService.setUserDeductions(
+                          int.parse(_selectedEmployee!.id),
+                          deductionsData,
+                          basic: _salaryStructure?.basic,
+                          gradeId: _salaryStructure?.gradeId,
+                        );
+
+                        _employeeDeductions = response.deductions;
+                        _salaryStructure = response.salaryStructure;
+
+                        Navigator.pop(context, true);
+                      } catch (e) {
+                        setDialogState(() => isSaving = false);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Error: ${e.toString()}'),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                      }
+                    },
+              child: isSaving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Add'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (result == true) {
+      setState(() {});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Deduction added successfully'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _showEditDeductionDialog(
+    SalaryDeduction deduction,
+    int index,
+  ) async {
+    final nameController = TextEditingController(text: deduction.name);
+    final amountController = TextEditingController(
+      text: deduction.amount.toStringAsFixed(2),
+    );
+    String selectedType = deduction.type;
+    bool isPercentage = deduction.isPercentage;
+
+    final result = await showDialog<Map<String, dynamic>?>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Edit Deduction'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: selectedType,
+                  decoration: const InputDecoration(
+                    labelText: 'Deduction Type',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: _deductionTypes.map((type) {
+                    return DropdownMenuItem(
+                      value: type,
+                      child: Text(_getTypeDisplayName(type)),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    setDialogState(() => selectedType = value ?? 'Other');
+                  },
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'Deduction Name',
+                  controller: nameController,
+                  hint: 'e.g., Income Tax, PF Contribution',
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'Amount',
+                  controller: amountController,
+                  hint: 'Enter amount',
+                  keyboardType: TextInputType.number,
+                ),
+                const SizedBox(height: 16),
+                CheckboxListTile(
+                  title: const Text('Is Percentage'),
+                  subtitle: Text(
+                    isPercentage
+                        ? 'Calculated as % of basic salary'
+                        : 'Fixed amount',
+                  ),
+                  value: isPercentage,
+                  onChanged: (value) {
+                    setDialogState(() => isPercentage = value ?? false);
+                  },
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, null),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (nameController.text.trim().isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Please enter deduction name'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                  return;
+                }
+
+                final amount = double.tryParse(amountController.text);
+                if (amount == null || amount <= 0) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Please enter a valid amount'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                  return;
+                }
+
+                Navigator.pop(context, {
+                  'type': selectedType,
+                  'name': nameController.text.trim(),
+                  'amount': amount,
+                  'isPercentage': isPercentage,
+                });
+              },
+              child: const Text('Update'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (result != null) {
+      // Update local list and save
+      final updatedDeduction = deduction.copyWith(
+        type: result['type'],
+        name: result['name'],
+        amount: result['amount'],
+        isPercentage: result['isPercentage'],
+      );
+      setState(() {
+        _employeeDeductions[index] = updatedDeduction;
+      });
+      await _saveDeductions();
+    }
+  }
+
+  Future<void> _deleteDeduction(SalaryDeduction deduction, int index) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Deduction'),
+        content: Text('Are you sure you want to delete "${deduction.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      // Remove from local list and save
+      setState(() {
+        _employeeDeductions.removeAt(index);
+      });
+      await _saveDeductions();
+    }
+  }
+
+  double _calculateTotalDeductions() {
+    return _employeeDeductions
+        .where((d) => !d.isPercentage)
+        .fold(0.0, (sum, d) => sum + d.amount);
+  }
+
   // Group deductions by type
   Map<String, List<SalaryDeduction>> _groupDeductionsByType() {
     final grouped = <String, List<SalaryDeduction>>{};
-    for (final deduction in _allDeductions) {
+    for (final deduction in _employeeDeductions) {
       grouped.putIfAbsent(deduction.type, () => []).add(deduction);
     }
     return grouped;
@@ -177,6 +557,12 @@ class _EmployeeDeductionsScreenState extends State<EmployeeDeductionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final currencyFormat = NumberFormat.currency(
+      symbol: 'Rs. ',
+      decimalDigits: 2,
+    );
+    final groupedDeductions = _groupDeductionsByType();
+
     return Scaffold(
       appBar: AppBar(title: const Text('Employee Deductions')),
       body: _isLoading
@@ -264,59 +650,52 @@ class _EmployeeDeductionsScreenState extends State<EmployeeDeductionsScreen> {
                       elevation: 2,
                       child: Padding(
                         padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Row(
                           children: [
-                            Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 30,
-                                  backgroundColor: Colors.blue.shade100,
-                                  child: Text(
-                                    _selectedEmployee!.name.isNotEmpty
-                                        ? _selectedEmployee!.name[0]
-                                              .toUpperCase()
-                                        : '?',
-                                    style: TextStyle(
-                                      fontSize: 24,
+                            CircleAvatar(
+                              radius: 30,
+                              backgroundColor: Colors.blue.shade100,
+                              child: Text(
+                                _selectedEmployee!.name.isNotEmpty
+                                    ? _selectedEmployee!.name[0].toUpperCase()
+                                    : '?',
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.blue.shade700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _selectedEmployee!.name,
+                                    style: const TextStyle(
+                                      fontSize: 18,
                                       fontWeight: FontWeight.bold,
-                                      color: Colors.blue.shade700,
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        _selectedEmployee!.name,
-                                        style: const TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        _selectedEmployee!.designationName ??
-                                            'No Designation',
-                                        style: TextStyle(
-                                          color: Colors.grey.shade600,
-                                        ),
-                                      ),
-                                      Text(
-                                        _selectedEmployee!.departmentName ??
-                                            'No Department',
-                                        style: TextStyle(
-                                          color: Colors.grey.shade600,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _selectedEmployee!.designationName ??
+                                        'No Designation',
+                                    style: TextStyle(
+                                      color: Colors.grey.shade600,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                  Text(
+                                    _selectedEmployee!.departmentName ??
+                                        'No Department',
+                                    style: TextStyle(
+                                      color: Colors.grey.shade600,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -325,7 +704,7 @@ class _EmployeeDeductionsScreenState extends State<EmployeeDeductionsScreen> {
 
                     const SizedBox(height: 24),
 
-                    // Deductions Selection Card
+                    // Deductions Card
                     Card(
                       elevation: 2,
                       child: Padding(
@@ -337,43 +716,62 @@ class _EmployeeDeductionsScreenState extends State<EmployeeDeductionsScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 const Text(
-                                  'Applicable Deductions',
+                                  'Deductions',
                                   style: TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                Text(
-                                  '${_selectedDeductionIds.length} selected',
-                                  style: TextStyle(color: Colors.grey.shade600),
+                                ElevatedButton.icon(
+                                  onPressed: _showAddDeductionDialog,
+                                  icon: const Icon(Icons.add),
+                                  label: const Text('Add'),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Select the deductions applicable to this employee',
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontSize: 14,
-                              ),
-                            ),
                             const Divider(height: 24),
 
-                            if (_allDeductions.isEmpty)
+                            if (_isLoadingDeductions)
                               const Padding(
-                                padding: EdgeInsets.all(16.0),
+                                padding: EdgeInsets.all(32.0),
                                 child: Center(
-                                  child: Text('No deductions available'),
+                                  child: CircularProgressIndicator(),
+                                ),
+                              )
+                            else if (_employeeDeductions.isEmpty)
+                              const Padding(
+                                padding: EdgeInsets.all(32.0),
+                                child: Center(
+                                  child: Column(
+                                    children: [
+                                      Icon(
+                                        Icons.remove_circle_outline,
+                                        size: 48,
+                                        color: Colors.grey,
+                                      ),
+                                      SizedBox(height: 8),
+                                      Text(
+                                        'No deductions assigned yet',
+                                        style: TextStyle(color: Colors.grey),
+                                      ),
+                                      Text(
+                                        'Click "Add" to add deductions',
+                                        style: TextStyle(
+                                          color: Colors.grey,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               )
                             else
-                              ..._groupDeductionsByType().entries.map((entry) {
+                              ...groupedDeductions.entries.map((entry) {
                                 final type = entry.key;
                                 final deductions = entry.value;
                                 return Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    // Type Header
                                     Padding(
                                       padding: const EdgeInsets.symmetric(
                                         vertical: 8.0,
@@ -382,8 +780,8 @@ class _EmployeeDeductionsScreenState extends State<EmployeeDeductionsScreen> {
                                         children: [
                                           Icon(
                                             _getTypeIcon(type),
-                                            size: 18,
                                             color: _getTypeColor(type),
+                                            size: 20,
                                           ),
                                           const SizedBox(width: 8),
                                           Text(
@@ -396,70 +794,100 @@ class _EmployeeDeductionsScreenState extends State<EmployeeDeductionsScreen> {
                                         ],
                                       ),
                                     ),
-                                    // Deductions in this type
                                     ...deductions.map((deduction) {
-                                      final isSelected = _selectedDeductionIds
-                                          .contains(deduction.id);
-                                      return CheckboxListTile(
-                                        value: isSelected,
-                                        onChanged: (value) {
-                                          setState(() {
-                                            if (value == true) {
-                                              _selectedDeductionIds.add(
-                                                deduction.id,
-                                              );
-                                            } else {
-                                              _selectedDeductionIds.remove(
-                                                deduction.id,
-                                              );
-                                            }
-                                          });
-                                        },
+                                      // Find the index in the original list
+                                      final originalIndex = _employeeDeductions
+                                          .indexOf(deduction);
+                                      return ListTile(
+                                        contentPadding: const EdgeInsets.only(
+                                          left: 28,
+                                        ),
                                         title: Text(deduction.name),
                                         subtitle: Text(
                                           deduction.isPercentage
                                               ? '${deduction.amount}% of basic salary'
-                                              : 'Fixed: Rs. ${deduction.amount.toStringAsFixed(2)}',
-                                          style: TextStyle(
-                                            color: Colors.grey.shade600,
-                                            fontSize: 12,
-                                          ),
+                                              : 'Fixed amount',
                                         ),
-                                        secondary: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 6,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: isSelected
-                                                ? Colors.red.shade50
-                                                : Colors.grey.shade100,
-                                            borderRadius: BorderRadius.circular(
-                                              20,
+                                        trailing: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 6,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: Colors.red.shade50,
+                                                borderRadius:
+                                                    BorderRadius.circular(20),
+                                              ),
+                                              child: Text(
+                                                deduction.isPercentage
+                                                    ? '${deduction.amount.toStringAsFixed(0)}%'
+                                                    : currencyFormat.format(
+                                                        deduction.amount,
+                                                      ),
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.red.shade700,
+                                                ),
+                                              ),
                                             ),
-                                            border: Border.all(
-                                              color: isSelected
-                                                  ? Colors.red.shade300
-                                                  : Colors.grey.shade300,
+                                            PopupMenuButton<String>(
+                                              onSelected: (value) {
+                                                if (value == 'edit') {
+                                                  _showEditDeductionDialog(
+                                                    deduction,
+                                                    originalIndex,
+                                                  );
+                                                } else if (value == 'delete') {
+                                                  _deleteDeduction(
+                                                    deduction,
+                                                    originalIndex,
+                                                  );
+                                                }
+                                              },
+                                              itemBuilder: (context) => [
+                                                const PopupMenuItem(
+                                                  value: 'edit',
+                                                  child: Row(
+                                                    children: [
+                                                      Icon(
+                                                        Icons.edit,
+                                                        size: 18,
+                                                      ),
+                                                      SizedBox(width: 8),
+                                                      Text('Edit'),
+                                                    ],
+                                                  ),
+                                                ),
+                                                const PopupMenuItem(
+                                                  value: 'delete',
+                                                  child: Row(
+                                                    children: [
+                                                      Icon(
+                                                        Icons.delete,
+                                                        size: 18,
+                                                        color: Colors.red,
+                                                      ),
+                                                      SizedBox(width: 8),
+                                                      Text(
+                                                        'Delete',
+                                                        style: TextStyle(
+                                                          color: Colors.red,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                          ),
-                                          child: Text(
-                                            deduction.isPercentage
-                                                ? '${deduction.amount.toStringAsFixed(0)}%'
-                                                : 'Rs. ${deduction.amount.toStringAsFixed(0)}',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                              color: isSelected
-                                                  ? Colors.red.shade700
-                                                  : Colors.grey.shade700,
-                                            ),
-                                          ),
+                                          ],
                                         ),
-                                        controlAffinity:
-                                            ListTileControlAffinity.leading,
                                       );
                                     }),
-                                    const SizedBox(height: 8),
+                                    const Divider(height: 1),
                                   ],
                                 );
                               }),
@@ -468,114 +896,60 @@ class _EmployeeDeductionsScreenState extends State<EmployeeDeductionsScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
 
                     // Summary Card
-                    Card(
-                      elevation: 2,
-                      color: Colors.red.shade50,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Selected Deductions Summary',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                    if (_employeeDeductions.isNotEmpty)
+                      Card(
+                        elevation: 2,
+                        color: Colors.red.shade50,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Summary',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 12),
-                            ..._getSelectedDeductionsSummary(),
-                            const Divider(),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text(
-                                  'Total Fixed Deductions:',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                                Text(
-                                  'Rs. ${_calculateTotalFixedDeductions().toStringAsFixed(2)}',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.red.shade700,
+                              const SizedBox(height: 12),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('Total Fixed Deductions:'),
+                                  Text(
+                                    currencyFormat.format(
+                                      _calculateTotalDeductions(),
+                                    ),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.red.shade700,
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text(
-                                  'Total Percentage Deductions:',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                                Text(
-                                  '${_calculateTotalPercentageDeductions().toStringAsFixed(1)}% of basic',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.red.shade700,
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('Percentage Based:'),
+                                  Text(
+                                    '${_employeeDeductions.where((d) => d.isPercentage).length} deduction(s)',
+                                    style: TextStyle(
+                                      color: Colors.red.shade700,
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // Info Note
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.blue.shade50,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.blue.shade200),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.info_outline, color: Colors.blue.shade700),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Text(
-                              'Deductions are automatically applied during salary slip generation based on the employee\'s basic salary.',
-                              style: TextStyle(fontSize: 13),
-                            ),
+                                ],
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // Save Button
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _isSaving ? null : _saveDeductions,
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
                         ),
-                        child: _isSaving
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text(
-                                'Save Deductions',
-                                style: TextStyle(fontSize: 16),
-                              ),
                       ),
-                    ),
                   ] else ...[
                     // Empty State
                     Card(
@@ -586,7 +960,7 @@ class _EmployeeDeductionsScreenState extends State<EmployeeDeductionsScreen> {
                           child: Column(
                             children: [
                               Icon(
-                                Icons.person_add_alt_outlined,
+                                Icons.person_search,
                                 size: 64,
                                 color: Colors.grey.shade400,
                               ),
@@ -609,52 +983,5 @@ class _EmployeeDeductionsScreenState extends State<EmployeeDeductionsScreen> {
               ),
             ),
     );
-  }
-
-  List<Widget> _getSelectedDeductionsSummary() {
-    final selectedDeductions = _allDeductions
-        .where((d) => _selectedDeductionIds.contains(d.id))
-        .toList();
-
-    if (selectedDeductions.isEmpty) {
-      return [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8.0),
-          child: Text(
-            'No deductions selected',
-            style: TextStyle(color: Colors.grey.shade600),
-          ),
-        ),
-      ];
-    }
-
-    return selectedDeductions.map((deduction) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4.0),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(child: Text('• ${deduction.name}')),
-            Text(
-              deduction.isPercentage
-                  ? '${deduction.amount.toStringAsFixed(0)}%'
-                  : 'Rs. ${deduction.amount.toStringAsFixed(2)}',
-            ),
-          ],
-        ),
-      );
-    }).toList();
-  }
-
-  double _calculateTotalFixedDeductions() {
-    return _allDeductions
-        .where((d) => _selectedDeductionIds.contains(d.id) && !d.isPercentage)
-        .fold(0.0, (sum, d) => sum + d.amount);
-  }
-
-  double _calculateTotalPercentageDeductions() {
-    return _allDeductions
-        .where((d) => _selectedDeductionIds.contains(d.id) && d.isPercentage)
-        .fold(0.0, (sum, d) => sum + d.amount);
   }
 }

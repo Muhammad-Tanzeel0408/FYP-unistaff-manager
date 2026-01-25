@@ -73,7 +73,7 @@ class Leave {
   }
 
   int get days {
-    if (isHalfDay) return 0; // Half day is 0.5, but int returns 0
+    if (isHalfDay) return -1;
     return toDate.difference(fromDate).inDays + 1;
   }
 

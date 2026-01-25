@@ -1,16 +1,14 @@
 class AppNotification {
   final String id;
   final String title;
-  final String message;
-  final String type;
+  final String body;
   final bool isRead;
   final DateTime createdAt;
 
   AppNotification({
     required this.id,
     required this.title,
-    required this.message,
-    required this.type,
+    required this.body,
     required this.isRead,
     required this.createdAt,
   });
@@ -19,8 +17,7 @@ class AppNotification {
     return AppNotification(
       id: json['id']?.toString() ?? '',
       title: json['title'] ?? '',
-      message: json['message'] ?? '',
-      type: json['type'] ?? '',
+      body: json['body'] ?? '',
       isRead: json['isRead'] ?? false,
       createdAt: DateTime.parse(json['createdAt']),
     );
@@ -30,8 +27,7 @@ class AppNotification {
     return {
       'id': id,
       'title': title,
-      'message': message,
-      'type': type,
+      'body': body,
       'isRead': isRead,
       'createdAt': createdAt.toIso8601String(),
     };

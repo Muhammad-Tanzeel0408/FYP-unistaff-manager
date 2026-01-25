@@ -15,6 +15,7 @@ const getApprovalFlow = (role: string): string[] => {
     case 'Registrar':
       return ['IC', 'VC', 'DirectorAccounts'];
     case 'IC':
+      return ['VC', 'DirectorAccounts'];
     case 'VC':
       return ['DirectorAccounts'];
     case 'DirectorAccounts':
@@ -80,6 +81,9 @@ export const create = async (
 
     const user = await prisma.user.findUnique({
       where: { id: userIdInt },
+      include: {
+        department: true,
+      },
     });
 
     if (!user) {
@@ -102,6 +106,87 @@ export const create = async (
       return next(new AppError('fromDate must be before or equal to toDate', 400));
     }
 
+    // Calculate requested days
+    const diffTime = Math.abs(to.getTime() - from.getTime());
+    const requestedDays = isHalfDay ? 0.5 : Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+
+    // Get applicable leave policy
+    const currentYear = new Date().getFullYear();
+    const leavePolicy = await prisma.leavePolicy.findFirst({
+      where: {
+        leaveTypeId: leaveType.id,
+        OR: [
+          { eligibility: 'For All Employees' },
+          {
+            AND: [
+              { eligibility: 'Faculty' },
+              { OR: [
+                { departmentType: 'Academic' },
+                { departmentType: 'For All Department Types' }
+              ]}
+            ]
+          },
+          {
+            AND: [
+              { eligibility: 'Non-Faculty' },
+              { OR: [
+                { departmentType: 'Administrative' },
+                { departmentType: 'For All Department Types' }
+              ]}
+            ]
+          }
+        ],
+        AND: [
+          user.gender === 'Male' ? { isForMale: true } : { isForFemale: true }
+        ]
+      },
+    });
+
+    if (!leavePolicy) {
+      return next(new AppError(`No leave policy found for '${leaveTypeName}' applicable to you`, 400));
+    }
+
+    // Get already consumed + pending leaves for this leave type in current year
+    const existingLeaves = await prisma.leaveRequest.findMany({
+      where: {
+        userId: userIdInt,
+        leaveTypeId: leaveType.id,
+        status: { in: ['Approved', 'Pending'] },
+        // Include leaves that overlap with current year
+        OR: [
+          {
+            fromDate: {
+              gte: new Date(currentYear, 0, 1),
+              lte: new Date(currentYear, 11, 31),
+            },
+          },
+          {
+            toDate: {
+              gte: new Date(currentYear, 0, 1),
+              lte: new Date(currentYear, 11, 31),
+            },
+          },
+        ],
+      },
+    });
+
+    const usedDays = existingLeaves.reduce((total, leave) => {
+      const leaveFrom = new Date(leave.fromDate);
+      const leaveTo = new Date(leave.toDate);
+      const diff = Math.abs(leaveTo.getTime() - leaveFrom.getTime());
+      const days = leave.isHalfDay ? 0.5 : Math.ceil(diff / (1000 * 60 * 60 * 24)) + 1;
+      return total + days;
+    }, 0);
+
+    const remainingDays = leavePolicy.noOfDays - usedDays;
+
+    if (requestedDays > remainingDays) {
+      return next(new AppError(
+        `Insufficient leave balance. You have ${remainingDays} ${leaveTypeName} day(s) remaining, but requested ${requestedDays} day(s).`,
+        400
+      ));
+    }
+
     let attachmentPath: string | null = null;
 
     if (file) {
@@ -110,13 +195,13 @@ export const create = async (
       const filename = `leave-${Date.now()}.${extension}`;
       const path = `leaves/${userIdInt}/${filename}`;
 
-      const { path: storagePath, error } = await uploadFile(bucket, path, file);
+      const { publicUrl, error } = await uploadFile(bucket, path, file);
 
       if (error) {
         return next(new AppError(`File upload failed: ${error.message}`, 400));
       }
 
-      attachmentPath = storagePath;
+      attachmentPath = publicUrl;
     }
 
     // Determine approval flow based on user role
@@ -361,9 +446,17 @@ export const approve = async (
       },
     });
 
-    // Create notifications
+    // Notify the applicant about this approval phase
+    await createNotification(
+      leave.userId,
+      nextApprover ? 'Leave Request Progressing' : 'Leave Request Approved',
+      nextApprover
+        ? `Your ${leave.leaveType.name} leave request has been approved by ${req.user!.role}. Now pending ${nextApprover} approval.`
+        : `Your ${leave.leaveType.name} leave request from ${leave.fromDate.toLocaleDateString()} to ${leave.toDate.toLocaleDateString()} has been fully approved`,
+    );
+
+    // Notify next approver(s) if there are more steps
     if (nextApprover) {
-      // Notify next approver(s) - pass departmentId for HOD to notify only relevant department's HOD
       const approverIds = await getUsersByRole(nextApprover, leave.user.departmentId);
       for (const approverId of approverIds) {
         await createNotification(
@@ -372,13 +465,6 @@ export const approve = async (
           `${leave.user.name}'s ${leave.leaveType.name} leave request has been approved by ${req.user!.role} and is now pending your approval`,
         );
       }
-    } else {
-      // Notify the applicant that leave is fully approved
-      await createNotification(
-        leave.userId,
-        'Leave Request Approved',
-        `Your ${leave.leaveType.name} leave request from ${leave.fromDate.toLocaleDateString()} to ${leave.toDate.toLocaleDateString()} has been fully approved`,
-      );
     }
 
     res.json(updated);
@@ -559,12 +645,21 @@ export const getLeaveStats = async (
         leaves: {
           where: {
             userId: userId,
-            fromDate: {
-              gte: new Date(`${currentYear}-01-01`),
-            },
-            toDate: {
-              lte: new Date(`${currentYear}-12-31`),
-            },
+            // Include leaves that overlap with current year
+            OR: [
+              {
+                fromDate: {
+                  gte: new Date(currentYear, 0, 1),
+                  lte: new Date(currentYear, 11, 31),
+                },
+              },
+              {
+                toDate: {
+                  gte: new Date(currentYear, 0, 1),
+                  lte: new Date(currentYear, 11, 31),
+                },
+              },
+            ],
           },
           orderBy: { appliedAt: 'desc' },
         },
@@ -576,9 +671,10 @@ export const getLeaveStats = async (
       const policy = leaveType.leavePolicies[0]; // Take the first applicable policy
       const userLeaves = leaveType.leaves;
 
-      // Calculate consumed days
+      // Calculate consumed days (only Approved leaves count as consumed)
       const approvedLeaves = userLeaves.filter(leave => leave.status === 'Approved');
       const consumedDays = approvedLeaves.reduce((total, leave) => {
+        if (leave.isHalfDay) return total + 0.5;
         const fromDate = new Date(leave.fromDate);
         const toDate = new Date(leave.toDate);
         const diffTime = Math.abs(toDate.getTime() - fromDate.getTime());
@@ -589,6 +685,7 @@ export const getLeaveStats = async (
       // Count pending leaves
       const pendingLeaves = userLeaves.filter(leave => leave.status === 'Pending');
       const pendingDays = pendingLeaves.reduce((total, leave) => {
+        if (leave.isHalfDay) return total + 0.5;
         const fromDate = new Date(leave.fromDate);
         const toDate = new Date(leave.toDate);
         const diffTime = Math.abs(toDate.getTime() - fromDate.getTime());
@@ -694,12 +791,21 @@ export const getLeaveBalance = async (
     const userLeaves = await prisma.leaveRequest.findMany({
       where: {
         userId: userId,
-        fromDate: {
-          gte: new Date(`${currentYear}-01-01`),
-        },
-        toDate: {
-          lte: new Date(`${currentYear}-12-31`),
-        },
+        // Include leaves that overlap with current year
+        OR: [
+          {
+            fromDate: {
+              gte: new Date(currentYear, 0, 1),
+              lte: new Date(currentYear, 11, 31),
+            },
+          },
+          {
+            toDate: {
+              gte: new Date(currentYear, 0, 1),
+              lte: new Date(currentYear, 11, 31),
+            },
+          },
+        ],
       },
       include: {
         leaveType: {
@@ -733,10 +839,11 @@ export const getLeaveBalance = async (
       },
     });
 
-    // Calculate quick summary
+    // Calculate quick summary (only Approved leaves count as consumed)
     const totalApprovedDays = userLeaves
       .filter(leave => leave.status === 'Approved')
       .reduce((total, leave) => {
+        if (leave.isHalfDay) return total + 0.5;
         const fromDate = new Date(leave.fromDate);
         const toDate = new Date(leave.toDate);
         const diffTime = Math.abs(toDate.getTime() - fromDate.getTime());
@@ -747,6 +854,7 @@ export const getLeaveBalance = async (
     const totalPendingDays = userLeaves
       .filter(leave => leave.status === 'Pending')
       .reduce((total, leave) => {
+        if (leave.isHalfDay) return total + 0.5;
         const fromDate = new Date(leave.fromDate);
         const toDate = new Date(leave.toDate);
         const diffTime = Math.abs(toDate.getTime() - fromDate.getTime());
