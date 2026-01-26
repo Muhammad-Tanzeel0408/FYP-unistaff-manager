@@ -22,7 +22,7 @@ leaveRoutes.post(
     body('isHalfDay').optional().isBoolean().withMessage('isHalfDay must be a boolean'),
   ],
   validateRequest,
-  authorize('Teacher', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
   leaveController.create,
 );
 
@@ -33,39 +33,39 @@ leaveRoutes.get(
     query('offset').optional().isInt({ min: 0 }),
   ],
   validateRequest,
-  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
   leaveController.getAll,
 );
 
 // Specific routes must come BEFORE parameterized routes
 leaveRoutes.get(
   '/types',
-  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
   leaveController.getLeaveTypes,
 );
 
 leaveRoutes.get(
   '/policies',
-  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
   leaveController.getLeavePolicies,
 );
 
 leaveRoutes.get(
   '/getLeaveStats',
-  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
   leaveController.getLeaveStats,
 );
 
 leaveRoutes.get(
   '/getLeaveBalance',
-  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
   leaveController.getLeaveBalance,
 );
 
 // Parameterized routes must come AFTER specific routes
 leaveRoutes.get(
   '/:id',
-  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
   leaveController.getOne,
 );
 

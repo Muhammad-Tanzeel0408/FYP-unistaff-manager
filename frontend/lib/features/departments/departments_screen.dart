@@ -13,11 +13,29 @@ class DepartmentsScreen extends StatefulWidget {
 class _DepartmentsScreenState extends State<DepartmentsScreen> {
   bool _isLoading = true;
   List<Department> _departments = [];
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String? _selectedType;
+  String? _selectedStatus;
+  List<Department> get _filteredDepartments {
+    return _departments.where((dept) {
+      final matchesSearch = _searchQuery.isEmpty ||
+          dept.name.toLowerCase().contains(_searchQuery.toLowerCase());
+      final matchesType = _selectedType == null || _selectedType == '' || dept.type == _selectedType;
+      final matchesStatus = _selectedStatus == null || _selectedStatus == '' || dept.status == _selectedStatus;
+      return matchesSearch && matchesType && matchesStatus;
+    }).toList();
+  }
 
   @override
   void initState() {
     super.initState();
     _loadDepartments();
+    _searchController.addListener(() {
+      setState(() {
+        _searchQuery = _searchController.text;
+      });
+    });
   }
 
   Future<void> _loadDepartments() async {
@@ -211,38 +229,114 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _loadDepartments,
-              child: _departments.isEmpty
-                  ? const Center(child: Text('No departments'))
-                  : ListView.builder(
-                      itemCount: _departments.length,
-                      itemBuilder: (context, index) {
-                        final department = _departments[index];
-                        return Card(
-                          margin: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: Column(
+                      children: [
+                        TextField(
+                          controller: _searchController,
+                          decoration: const InputDecoration(
+                            labelText: 'Search by name',
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.search),
                           ),
-                          child: ListTile(
-                            title: Text(department.name),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: const Icon(Icons.edit),
-                                  onPressed: () =>
-                                      _showAddEditDialog(department: department),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                value: _selectedType,
+                                decoration: const InputDecoration(
+                                  labelText: 'Type',
+                                  border: OutlineInputBorder(),
                                 ),
-                                IconButton(
-                                  icon: const Icon(Icons.delete),
-                                  color: Colors.red,
-                                  onPressed: () => _deleteDepartment(department),
-                                ),
-                              ],
+                                items: const [
+                                  DropdownMenuItem<String>(
+                                    value: null,
+                                    child: Text('All Types'),
+                                  ),
+                                  DropdownMenuItem<String>(
+                                    value: 'Academic',
+                                    child: Text('Academic'),
+                                  ),
+                                  DropdownMenuItem<String>(
+                                    value: 'Administrative',
+                                    child: Text('Administrative'),
+                                  ),
+                                ],
+                                onChanged: (val) {
+                                  setState(() => _selectedType = val);
+                                },
+                              ),
                             ),
-                          ),
-                        );
-                      },
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                value: _selectedStatus,
+                                decoration: const InputDecoration(
+                                  labelText: 'Status',
+                                  border: OutlineInputBorder(),
+                                ),
+                                items: const [
+                                  DropdownMenuItem<String>(
+                                    value: null,
+                                    child: Text('All Statuses'),
+                                  ),
+                                  DropdownMenuItem<String>(
+                                    value: 'Active',
+                                    child: Text('Active'),
+                                  ),
+                                  DropdownMenuItem<String>(
+                                    value: 'Inactive',
+                                    child: Text('Inactive'),
+                                  ),
+                                ],
+                                onChanged: (val) {
+                                  setState(() => _selectedStatus = val);
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                     ),
+                  ),
+                  Expanded(
+                    child: _filteredDepartments.isEmpty
+                        ? const Center(child: Text('No departments'))
+                        : ListView.builder(
+                            itemCount: _filteredDepartments.length,
+                            itemBuilder: (context, index) {
+                              final department = _filteredDepartments[index];
+                              return Card(
+                                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                child: ListTile(
+                                  title: Text(department.name),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(Icons.edit),
+                                        onPressed: () => _showAddEditDialog(department: department),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.delete),
+                                        color: Colors.red,
+                                        onPressed: () => _deleteDepartment(department),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showAddEditDialog(),

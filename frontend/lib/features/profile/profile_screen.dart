@@ -65,13 +65,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         child: CircleAvatar(
                           radius: 50,
                           backgroundColor: Theme.of(context).primaryColor,
-                          child: Text(
-                            (user?.name ?? 'U')[0].toUpperCase(),
-                            style: const TextStyle(
-                              fontSize: 40,
-                              color: Colors.white,
-                            ),
-                          ),
+                          backgroundImage: (_profileData?.profileImagePath ?? user?.profileImagePath) != null
+                              ? NetworkImage(_profileData?.profileImagePath ?? user?.profileImagePath)
+                              : null,
+                          child: (_profileData?.profileImagePath ?? user?.profileImagePath) == null
+                              ? Text(
+                                  (user?.name ?? 'U')[0].toUpperCase(),
+                                  style: const TextStyle(
+                                    fontSize: 40,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : null,
                         ),
                       ),
                       const SizedBox(height: 24),

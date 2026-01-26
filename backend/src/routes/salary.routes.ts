@@ -50,7 +50,7 @@ salaryRoutes.post(
 
 salaryRoutes.get(
   '/salaries/slips/:userId',
-  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
   salaryController.getSlips,
 );
 

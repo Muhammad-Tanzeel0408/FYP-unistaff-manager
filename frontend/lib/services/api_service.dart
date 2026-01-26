@@ -18,6 +18,21 @@ import '../models/allowance.dart';
 import 'storage_service.dart';
 
 class ApiService {
+
+    Future<void> changePassword({
+      required String oldPass,
+      required String newPass,
+      required String confPass,
+    }) async {
+      await _dio.post(
+        '/auth/change-password',
+        data: {
+          'oldPass': oldPass,
+          'newPass': newPass,
+          'confPass': confPass,
+        },
+      );
+    }
   late Dio _dio;
   final StorageService _storageService = StorageService();
 

@@ -14,6 +14,8 @@ const getApprovalFlow = (role: string): string[] => {
     case 'HOD':
     case 'Registrar':
       return ['IC', 'VC', 'DirectorAccounts'];
+    case 'HR':
+      return ['DirectorAccounts']; // HR reports directly to DirectorAccounts
     case 'IC':
       return ['VC', 'DirectorAccounts'];
     case 'VC':
@@ -115,27 +117,27 @@ export const create = async (
     const leavePolicy = await prisma.leavePolicy.findFirst({
       where: {
         leaveTypeId: leaveType.id,
-        OR: [
-          { eligibility: 'For All Employees' },
-          {
-            AND: [
-              { eligibility: 'Faculty' },
-              { OR: [
-                { departmentType: 'Academic' },
-                { departmentType: 'For All Department Types' }
-              ]}
-            ]
-          },
-          {
-            AND: [
-              { eligibility: 'Non-Faculty' },
-              { OR: [
-                { departmentType: 'Administrative' },
-                { departmentType: 'For All Department Types' }
-              ]}
-            ]
-          }
-        ],
+        // OR: [
+        //   { eligibility: 'For All Employees' },
+        //   {
+        //     AND: [
+        //       { eligibility: 'Faculty' },
+        //       { OR: [
+        //         { departmentType: 'Academic' },
+        //         { departmentType: 'For All Department Types' }
+        //       ]}
+        //     ]
+        //   },
+        //   {
+        //     AND: [
+        //       { eligibility: 'Non-Faculty' },
+        //       { OR: [
+        //         { departmentType: 'Administrative' },
+        //         { departmentType: 'For All Department Types' }
+        //       ]}
+        //     ]
+        //   }
+        // ],
         AND: [
           user.gender === 'Male' ? { isForMale: true } : { isForFemale: true }
         ]
@@ -280,6 +282,13 @@ export const getAll = async (
     if (pendingForMe && req.user!.role) {
       where.currentApprover = req.user!.role;
       where.status = 'Pending';
+      
+      // HODs should only see leave requests from their own department
+      if (req.user!.role === 'HOD') {
+        where.user = {
+          departmentId: req.user!.departmentId,
+        };
+      }
     }
 
     if (status && !pendingForMe) {
@@ -459,11 +468,20 @@ export const approve = async (
     if (nextApprover) {
       const approverIds = await getUsersByRole(nextApprover, leave.user.departmentId);
       for (const approverId of approverIds) {
-        await createNotification(
-          approverId,
-          'Leave Request Pending Approval',
-          `${leave.user.name}'s ${leave.leaveType.name} leave request has been approved by ${req.user!.role} and is now pending your approval`,
-        );
+        if (nextApprover === 'DirectorAccounts') {
+          await createNotification(
+            approverId,
+            'Leave Approved',
+            `${leave.user.name}'s ${leave.leaveType.name} leave request has been approved by ${req.user!.role}`,
+          );
+        }
+        else {
+          await createNotification(
+            approverId,
+            'Pending Leave Approval',
+            `${leave.user.name}'s ${leave.leaveType.name} leave request has been approved by ${req.user!.role} and is now pending your approval`,
+          );
+        }
       }
     }
 

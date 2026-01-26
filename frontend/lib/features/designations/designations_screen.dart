@@ -13,11 +13,27 @@ class DesignationsScreen extends StatefulWidget {
 class _DesignationsScreenState extends State<DesignationsScreen> {
   bool _isLoading = true;
   List<Designation> _designations = [];
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String? _selectedStatus;
+  List<Designation> get _filteredDesignations {
+    return _designations.where((desig) {
+      final matchesSearch = _searchQuery.isEmpty ||
+          desig.name.toLowerCase().contains(_searchQuery.toLowerCase());
+      final matchesStatus = _selectedStatus == null || _selectedStatus == '' || desig.status == _selectedStatus;
+      return matchesSearch && matchesStatus;
+    }).toList();
+  }
 
   @override
   void initState() {
     super.initState();
     _loadDesignations();
+    _searchController.addListener(() {
+      setState(() {
+        _searchQuery = _searchController.text;
+      });
+    });
   }
 
   Future<void> _loadDesignations() async {
@@ -204,39 +220,81 @@ class _DesignationsScreenState extends State<DesignationsScreen> {
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _loadDesignations,
-              child: _designations.isEmpty
-                  ? const Center(child: Text('No designations'))
-                  : ListView.builder(
-                      itemCount: _designations.length,
-                      itemBuilder: (context, index) {
-                        final designation = _designations[index];
-                        return Card(
-                          margin: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: Column(
+                      children: [
+                        TextField(
+                          controller: _searchController,
+                          decoration: const InputDecoration(
+                            labelText: 'Search by name',
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.search),
                           ),
-                          child: ListTile(
-                            title: Text(designation.name),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: const Icon(Icons.edit),
-                                  onPressed: () => _showAddEditDialog(
-                                      designation: designation),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.delete),
-                                  color: Colors.red,
-                                  onPressed: () =>
-                                      _deleteDesignation(designation),
-                                ),
-                              ],
+                        ),
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          value: _selectedStatus,
+                          decoration: const InputDecoration(
+                            labelText: 'Status',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: const [
+                            DropdownMenuItem<String>(
+                              value: null,
+                              child: Text('All Statuses'),
                             ),
-                          ),
-                        );
-                      },
+                            DropdownMenuItem<String>(
+                              value: 'Active',
+                              child: Text('Active'),
+                            ),
+                            DropdownMenuItem<String>(
+                              value: 'Inactive',
+                              child: Text('Inactive'),
+                            ),
+                          ],
+                          onChanged: (val) {
+                            setState(() => _selectedStatus = val);
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                     ),
+                  ),
+                  Expanded(
+                    child: _filteredDesignations.isEmpty
+                        ? const Center(child: Text('No designations'))
+                        : ListView.builder(
+                            itemCount: _filteredDesignations.length,
+                            itemBuilder: (context, index) {
+                              final designation = _filteredDesignations[index];
+                              return Card(
+                                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                child: ListTile(
+                                  title: Text(designation.name),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(Icons.edit),
+                                        onPressed: () => _showAddEditDialog(designation: designation),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.delete),
+                                        color: Colors.red,
+                                        onPressed: () => _deleteDesignation(designation),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showAddEditDialog(),

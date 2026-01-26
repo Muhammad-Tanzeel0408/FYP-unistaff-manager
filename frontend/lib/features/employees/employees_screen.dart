@@ -19,10 +19,31 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
   List<Department> _departments = [];
   List<Designation> _designations = [];
 
+  // Search/filter
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String? _selectedDepartmentId;
+  String? _selectedDesignationId;
+  List<Employee> get _filteredEmployees {
+    return _employees.where((emp) {
+      final matchesSearch = _searchQuery.isEmpty ||
+          emp.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+          emp.email.toLowerCase().contains(_searchQuery.toLowerCase());
+      final matchesDept = _selectedDepartmentId == null || _selectedDepartmentId == '' || emp.departmentId == _selectedDepartmentId;
+      final matchesDesig = _selectedDesignationId == null || _selectedDesignationId == '' || emp.designationId == _selectedDesignationId;
+      return matchesSearch && matchesDept && matchesDesig;
+    }).toList();
+  }
+
   @override
   void initState() {
     super.initState();
     _loadData();
+    _searchController.addListener(() {
+      setState(() {
+        _searchQuery = _searchController.text;
+      });
+    });
   }
 
   Future<void> _loadData() async {
@@ -280,6 +301,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                     DropdownMenuItem(value: 'HOD', child: Text('HOD')),
                     DropdownMenuItem(value: 'IC', child: Text('IC')),
                     DropdownMenuItem(value: 'VC', child: Text('VC')),
+                    DropdownMenuItem(value: 'HR', child: Text('HR')),
                     DropdownMenuItem(
                       value: 'Registrar',
                       child: Text('Registrar'),
@@ -467,13 +489,82 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
               onRefresh: _loadData,
               child: Column(
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: Column(
+                      children: [
+                        // Search bar
+                        TextField(
+                          controller: _searchController,
+                          decoration: const InputDecoration(
+                            labelText: 'Search by name or email',
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.search),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            // Department dropdown
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                value: _selectedDepartmentId,
+                                decoration: const InputDecoration(
+                                  labelText: 'Department',
+                                  border: OutlineInputBorder(),
+                                ),
+                                items: [
+                                  const DropdownMenuItem<String>(
+                                    value: null,
+                                    child: Text('All Departments'),
+                                  ),
+                                  ..._departments.map((dept) => DropdownMenuItem<String>(
+                                        value: dept.id,
+                                        child: Text(dept.name),
+                                      )),
+                                ],
+                                onChanged: (val) {
+                                  setState(() => _selectedDepartmentId = val);
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            // Designation dropdown
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                value: _selectedDesignationId,
+                                decoration: const InputDecoration(
+                                  labelText: 'Designation',
+                                  border: OutlineInputBorder(),
+                                ),
+                                items: [
+                                  const DropdownMenuItem<String>(
+                                    value: null,
+                                    child: Text('All Designations'),
+                                  ),
+                                  ..._designations.map((desig) => DropdownMenuItem<String>(
+                                        value: desig.id,
+                                        child: Text(desig.name),
+                                      )),
+                                ],
+                                onChanged: (val) {
+                                  setState(() => _selectedDesignationId = val);
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                    ),
+                  ),
                   Expanded(
-                    child: _employees.isEmpty
+                    child: _filteredEmployees.isEmpty
                         ? const Center(child: Text('No employees'))
                         : ListView.builder(
-                            itemCount: _employees.length,
+                            itemCount: _filteredEmployees.length,
                             itemBuilder: (context, index) {
-                              final employee = _employees[index];
+                              final employee = _filteredEmployees[index];
                               return Card(
                                 margin: const EdgeInsets.symmetric(
                                   horizontal: 16,

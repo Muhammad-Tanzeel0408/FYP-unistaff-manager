@@ -1,3 +1,4 @@
+import 'package:frontend/features/auth/change_password_screen.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'providers/auth_provider.dart';
@@ -45,6 +46,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
+            GoRoute(
+              path: '/change-password',
+              builder: (context, state) => const ChangePasswordScreen(),
+            ),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
         path: '/forgot-password',

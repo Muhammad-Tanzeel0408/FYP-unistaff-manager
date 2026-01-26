@@ -1,3 +1,4 @@
+import { authenticate } from '../middleware/auth.middleware';
 import { Router } from 'express';
 import { body } from 'express-validator';
 import { validateRequest } from '../middleware/validateRequest';
@@ -59,3 +60,14 @@ authRoutes.post(
   authController.resetPassword,
 );
 
+authRoutes.post(
+  '/change-password',
+  authenticate,
+  [
+    body('oldPass').notEmpty().withMessage('Old password is required'),
+    body('newPass').isLength({ min: 6 }).withMessage('New password must be at least 6 characters'),
+    body('confPass').notEmpty().withMessage('Confirm password is required'),
+  ],
+  validateRequest,
+  authController.changePassword,
+);

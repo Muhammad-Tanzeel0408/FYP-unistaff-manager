@@ -12,7 +12,7 @@ class Permissions {
         return userRole != 'DirectorAccounts'; // All users except DirectorAccounts
       
       case 'leave_requests':
-        return ['DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'].contains(userRole);
+        return ['HOD', 'IC', 'VC', 'Registrar'].contains(userRole);
       
       case 'manage_employees':
       case 'manage_departments':

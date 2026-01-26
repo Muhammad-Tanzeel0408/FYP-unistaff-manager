@@ -478,8 +478,10 @@ export const remove = async (
     const { id } = req.params;
     const idStr = Array.isArray(id) ? id[0] : id;
 
+    const userId = parseInt(idStr);
+    
     const user = await prisma.user.findUnique({
-      where: { id: parseInt(idStr) },
+      where: { id: userId },
     });
 
     if (!user) {
@@ -492,9 +494,15 @@ export const remove = async (
       await supabase.auth.admin.deleteUser(user.supabaseUserId);
     }
 
-    await prisma.user.delete({
-      where: { id: parseInt(idStr) },
-    });
+    // Delete related records first to avoid foreign key constraint violations
+    await prisma.$transaction([
+      prisma.notification.deleteMany({ where: { userId } }),
+      prisma.designationHistory.deleteMany({ where: { userId } }),
+      prisma.leaveRequest.deleteMany({ where: { userId } }),
+      prisma.salarySlip.deleteMany({ where: { userId } }),
+      prisma.salaryStructure.deleteMany({ where: { userId } }),
+      prisma.user.delete({ where: { id: userId } }),
+    ]);
 
     res.json({ message: 'User deleted successfully' });
   } catch (error) {

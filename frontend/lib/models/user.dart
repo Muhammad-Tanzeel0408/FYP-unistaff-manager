@@ -10,6 +10,7 @@ class User {
   final String cnic;
   final String domicile;
   final String? designationName;
+  final String? profileImagePath;
   User({
     required this.id,
     required this.name,
@@ -22,6 +23,7 @@ class User {
     required this.address,
     required this.fatherName,
     this.designationName,
+    this.profileImagePath,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -37,6 +39,7 @@ class User {
       cnic: json['cnic'] ?? '',
       domicile: json['domicile'] ?? '',
       designationName: json['designation']?['name'] ?? '',
+      profileImagePath: json['profileImagePath'],
     );
   }
 
@@ -53,6 +56,7 @@ class User {
       'cnic': cnic,
       'domicile': domicile,
       'designationName': designationName,
+      'profileImagePath': profileImagePath,
     };
   }
 }

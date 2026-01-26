@@ -1,3 +1,4 @@
+import { AuthRequest } from '../middleware/auth.middleware';
 import { Request, Response, NextFunction } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { AppError } from '../middleware/errorHandler';
@@ -284,6 +285,52 @@ export const resetPassword = async (
     });
 
     res.json({ message: 'Password reset successfully' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const changePassword = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const { oldPass, newPass, confPass } = req.body;
+    if (!oldPass || !newPass || !confPass) {
+      return next(new AppError('All fields are required', 400));
+    }
+    if (newPass !== confPass) {
+      return next(new AppError('New password and confirm password do not match', 400));
+    }
+    if (newPass.length < 6) {
+      return next(new AppError('New password must be at least 6 characters', 400));
+    }
+    if (!req.user) {
+      return next(new AppError('Unauthorized', 401));
+    }
+    const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+    if (!user || !user.email || !user.supabaseUserId) {
+      return next(new AppError('User not found', 404));
+    }
+    const supabase = getSupabaseClient();
+    // Verify old password by trying to sign in
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password: oldPass,
+    });
+    if (authError || !authData.user) {
+      return next(new AppError('Old password is incorrect', 400));
+    }
+    // Update password in Supabase
+    const { error: updateError } = await supabase.auth.admin.updateUserById(
+      user.supabaseUserId,
+      { password: newPass }
+    );
+    if (updateError) {
+      return next(new AppError('Failed to update password', 500));
+    }
+    res.json({ message: 'Password changed successfully' });
   } catch (error) {
     next(error);
   }

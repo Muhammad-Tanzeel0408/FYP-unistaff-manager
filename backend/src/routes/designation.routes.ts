@@ -10,13 +10,13 @@ designationRoutes.use(authenticate);
 
 designationRoutes.get(
   '/',
-  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
   designationController.getAll,
 );
 
 designationRoutes.get(
   '/:id',
-  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
   designationController.getOne,
 );
 

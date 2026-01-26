@@ -54,6 +54,7 @@ const PORT = process.env.PORT || 3000;
     app.use('/api/notifications', notificationRoutes);
     app.use('/api/attendance', attendanceRoutes);
     app.use('/api/upload', uploadRoutes);
+    app.use('/api/roles', require('./routes/role.routes').roleRoutes);
 
     // Error handler
     app.use(errorHandler);

@@ -10,6 +10,7 @@ export interface AuthRequest extends Request {
     id: number;
     email: string;
     role: string;
+    departmentId: number;
   };
 }
 
@@ -60,6 +61,7 @@ export const authenticate = async (
       id: user.id,
       email: user.email,
       role: user.role,
+      departmentId: user.departmentId,
     };
 
     next();

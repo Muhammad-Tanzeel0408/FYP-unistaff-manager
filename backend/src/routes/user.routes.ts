@@ -59,14 +59,14 @@ userRoutes.get(
     query('offset').optional().isInt({ min: 0 }).withMessage('Offset must be a non-negative integer'),
   ],
   validateRequest,
-  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
   userController.getAll,
 );
 
 // Admin operations: Get user by ID
 userRoutes.get(
   '/:id',
-  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
   userController.getOne,
 );
 

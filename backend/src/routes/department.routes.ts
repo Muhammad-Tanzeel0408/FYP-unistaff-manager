@@ -10,13 +10,13 @@ departmentRoutes.use(authenticate);
 
 departmentRoutes.get(
   '/',
-  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
   departmentController.getAll,
 );
 
 departmentRoutes.get(
   '/:id',
-  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar'),
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
   departmentController.getOne,
 );
 

@@ -653,20 +653,18 @@ async function main() {
 
   console.log('Created leave policies');
 
-  const defaultPassword = 'password123';
+  // Passwords will be set to the email address for each user
 
   // Create HR User in Supabase Auth and Prisma
   const hrEmail = 'shayanahmed393@gmail.com';
   let hrSupabaseUser: any;
-  
   // Check if user exists in Supabase
   const { data: existingUsers } = await supabase.auth.admin.listUsers();
   hrSupabaseUser = existingUsers?.users.find((u: any) => u.email === hrEmail);
-
   if (!hrSupabaseUser) {
     const { data: authData, error } = await supabase.auth.admin.createUser({
       email: hrEmail,
-      password: defaultPassword,
+      password: hrEmail,
       email_confirm: true,
       user_metadata: { role: 'HR' },
     });
@@ -704,12 +702,11 @@ async function main() {
   // Create Director Accounts User
   const directorEmail = 'director@example.com';
   let directorSupabaseUser: any;
-  
   const directorExisting = existingUsers?.users.find((u: any) => u.email === directorEmail);
   if (!directorExisting) {
     const { data: authData, error } = await supabase.auth.admin.createUser({
       email: directorEmail,
-      password: defaultPassword,
+      password: directorEmail,
       email_confirm: true,
       user_metadata: { role: 'DIRECTOR_ACCOUNTS' },
     });
@@ -749,12 +746,11 @@ async function main() {
   // Create User for Employee
   const userEmail = 'tom@app.com';
   let userSupabaseUser: any;
-  
   const userExisting = existingUsers?.users.find((u: any) => u.email === userEmail);
   if (!userExisting) {
     const { data: authData, error } = await supabase.auth.admin.createUser({
       email: userEmail,
-      password: defaultPassword,
+      password: userEmail,
       email_confirm: true,
       user_metadata: { role: 'Teacher' },
     });
@@ -796,12 +792,11 @@ async function main() {
   // Create User for HOD
   const hodEmail = 'ahmed@app.com';
   let hodSupabaseUser: any;
-  
   const hodExisting = existingUsers?.users.find((u: any) => u.email === hodEmail);
   if (!hodExisting) {
     const { data: authData, error } = await supabase.auth.admin.createUser({
       email: hodEmail,
-      password: defaultPassword,
+      password: hodEmail,
       email_confirm: true,
       user_metadata: { role: 'HOD' },
     });
@@ -843,12 +838,11 @@ async function main() {
   // Create User for IC (In-Charge)
   const icEmail = 'ali@app.com';
   let icSupabaseUser: any;
-  
   const icExisting = existingUsers?.users.find((u: any) => u.email === icEmail);
   if (!icExisting) {
     const { data: authData, error } = await supabase.auth.admin.createUser({
       email: icEmail,
-      password: defaultPassword,
+      password: icEmail,
       email_confirm: true,
       user_metadata: { role: 'IC' },
     });
@@ -890,12 +884,11 @@ async function main() {
   // Create User for VC (Vice Chancellor)
   const vcEmail = 'sam@app.com';
   let vcSupabaseUser: any;
-  
   const vcExisting = existingUsers?.users.find((u: any) => u.email === vcEmail);
   if (!vcExisting) {
     const { data: authData, error } = await supabase.auth.admin.createUser({
       email: vcEmail,
-      password: defaultPassword,
+      password: vcEmail,
       email_confirm: true,
       user_metadata: { role: 'VC' },
     });
