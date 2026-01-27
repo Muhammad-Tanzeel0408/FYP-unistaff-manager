@@ -35,6 +35,7 @@ class MyApp extends ConsumerWidget {
 
     return MaterialApp.router(
       title: 'University Staff Manager',
+      debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: scaffoldMessengerKey,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Color(0xff0A4826)),
