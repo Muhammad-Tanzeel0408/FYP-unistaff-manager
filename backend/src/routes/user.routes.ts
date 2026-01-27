@@ -83,7 +83,7 @@ userRoutes.post(
     body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
   ],
   validateRequest,
-  authorize('DirectorAccounts'),
+  authorize('HR'),
   userController.create,
 );
 
