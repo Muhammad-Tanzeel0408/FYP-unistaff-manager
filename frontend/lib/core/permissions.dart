@@ -9,7 +9,7 @@ class Permissions {
       
       case 'apply_leave':
       case 'leave_history':
-        return userRole != 'DirectorAccounts'; // All users except DirectorAccounts
+        return userRole != "HR"; // All users except HR
       
       case 'leave_requests':
         return ['HOD', 'IC', 'VC', 'Registrar'].contains(userRole);
@@ -17,6 +17,8 @@ class Permissions {
       case 'manage_employees':
       case 'manage_departments':
       case 'manage_designations':
+        return userRole == 'HR';
+
       case 'payroll':
         return userRole == 'DirectorAccounts';
       

@@ -166,13 +166,20 @@ class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
       if (user == null) return;
 
       final apiService = ApiService();
+      
+      // Format dates as YYYY-MM-DD to avoid timezone issues
+      final fromDateString = DateFormat('yyyy-MM-dd').format(_startDate!);
+      final toDateString = _isHalfDay
+          ? DateFormat('yyyy-MM-dd').format(_startDate!)
+          : DateFormat('yyyy-MM-dd').format(_endDate!);
+      
+      print('Submitting leave - From: $fromDateString, To: $toDateString');
+      
       await apiService.createLeave({
         'userId': int.parse(user.id),
         'leaveType': _leaveType,
-        'fromDate': _startDate!.toIso8601String(),
-        'toDate': _isHalfDay
-            ? _startDate!.toIso8601String()
-            : _endDate!.toIso8601String(),
+        'fromDate': fromDateString,
+        'toDate': toDateString,
         'reason': _reasonController.text.trim(),
         'isHalfDay': _isHalfDay,
       }, file: _selectedFile);

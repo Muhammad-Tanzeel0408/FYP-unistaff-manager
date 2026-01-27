@@ -27,7 +27,6 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
 
   // Editing controllers
   final _basicController = TextEditingController();
-  bool _isActive = true;
 
   @override
   void initState() {
@@ -87,7 +86,6 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
         _isLoadingSalary = false;
         if (employeeSalary != null) {
           _basicController.text = employeeSalary.basic.toStringAsFixed(2);
-          _isActive = employeeSalary.isActive;
         } else {
           _clearForm();
         }
@@ -136,7 +134,6 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
 
   void _clearForm() {
     _basicController.clear();
-    _isActive = true;
   }
 
   Future<void> _saveChanges() async {
@@ -166,7 +163,7 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
           'userId': int.parse(_selectedEmployee!.id),
           'basic': basic,
           'effectiveAt': _employeeSalary!.effectiveAt.toIso8601String(),
-          'isActive': _isActive,
+          'isActive': true,
         };
 
         await apiService.updateSalaryMaster(
@@ -179,7 +176,7 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
           'userId': int.parse(_selectedEmployee!.id),
           'basic': basic,
           'effectiveAt': DateTime.now().toIso8601String(),
-          'isActive': _isActive,
+          'isActive': true,
         };
 
         await apiService.createSalaryMaster(data);
@@ -352,20 +349,6 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                if (_employeeSalary != null)
-                                  Chip(
-                                    label: Text(
-                                      _employeeSalary!.isActive
-                                          ? 'Active'
-                                          : 'Inactive',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                    backgroundColor: _employeeSalary!.isActive
-                                        ? Colors.green
-                                        : Colors.grey,
-                                  ),
                               ],
                             ),
                             const SizedBox(height: 16),
@@ -380,25 +363,6 @@ class _BasicSalariesScreenState extends State<BasicSalariesScreen> {
                                   ),
                               prefixIcon: Icons.account_balance_wallet,
                               enabled: !_isSaving,
-                            ),
-
-                            const SizedBox(height: 16),
-
-                            // Active Switch
-                            SwitchListTile(
-                              title: const Text('Active Status'),
-                              subtitle: Text(
-                                _isActive
-                                    ? 'This salary record is currently active'
-                                    : 'This salary record is currently inactive',
-                              ),
-                              value: _isActive,
-                              onChanged: _isSaving
-                                  ? null
-                                  : (value) {
-                                      setState(() => _isActive = value);
-                                    },
-                              contentPadding: EdgeInsets.zero,
                             ),
 
                             const SizedBox(height: 24),

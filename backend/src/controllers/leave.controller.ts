@@ -6,25 +6,22 @@ import { uploadFile } from '../utils/supabase.util';
 
 const prisma = new PrismaClient();
 
-// Define approval flows based on role
+// Define approval flows based on role (HR removed from approval chain)
 const getApprovalFlow = (role: string): string[] => {
   switch (role) {
     case 'Teacher':
-      return ['HOD', 'IC', 'VC', 'DirectorAccounts'];
+      return ['HOD', 'IC', 'VC'];
     case 'HOD':
     case 'Registrar':
-      return ['IC', 'VC', 'DirectorAccounts'];
-    case 'HR':
-      return ['DirectorAccounts']; // HR reports directly to DirectorAccounts
+      return ['IC', 'VC'];
     case 'IC':
-      return ['VC', 'DirectorAccounts'];
+      return ['VC'];
+    case 'Director Account':
     case 'VC':
-      return ['DirectorAccounts'];
-    case 'DirectorAccounts':
-      return []; // DirectorAccounts doesn't need approval
+      return []; // HR doesn't need approval
     default:
       // Administrative Staff (anyone not in the above categories)
-      return ['HOD', 'Registrar', 'IC', 'VC', 'DirectorAccounts'];
+      return ['HOD', 'Registrar', 'IC', 'VC'];
   }
 };
 
@@ -192,18 +189,26 @@ export const create = async (
     let attachmentPath: string | null = null;
 
     if (file) {
-      const bucket = process.env.SUPABASE_BUCKET_PROFILES || 'profiles';
-      const extension = file.originalname.split('.').pop();
-      const filename = `leave-${Date.now()}.${extension}`;
-      const path = `leaves/${userIdInt}/${filename}`;
+      try {
+        const bucket = process.env.SUPABASE_BUCKET_DOCS || 'docs';
+        const extension = file.originalname.split('.').pop();
+        const filename = `leave-${Date.now()}.${extension}`;
+        const path = `leaves/${userIdInt}/${filename}`;
 
-      const { publicUrl, error } = await uploadFile(bucket, path, file);
+        const { publicUrl, error } = await uploadFile(bucket, path, file);
 
-      if (error) {
-        return next(new AppError(`File upload failed: ${error.message}`, 400));
+        if (error) {
+          console.error('File upload error:', error);
+          // Don't fail the entire leave request if file upload fails
+          // Just log the error and continue without attachment
+          console.warn(`File upload failed for leave request, continuing without attachment: ${error.message || error}`);
+        } else {
+          attachmentPath = publicUrl;
+        }
+      } catch (uploadError) {
+        console.error('Unexpected file upload error:', uploadError);
+        // Continue without attachment rather than failing the entire request
       }
-
-      attachmentPath = publicUrl;
     }
 
     // Determine approval flow based on user role
@@ -280,6 +285,17 @@ export const getAll = async (
 
     // If user wants to see leaves pending for their approval
     if (pendingForMe && req.user!.role) {
+      // HR should not see any leaves as pending for approval since they don't approve anymore
+      if (req.user!.role === 'HR') {
+        // Return empty result for HR when they try to see pending leaves
+        return res.json({
+          data: [],
+          total: 0,
+          limit,
+          offset,
+        });
+      }
+      
       where.currentApprover = req.user!.role;
       where.status = 'Pending';
       
@@ -428,7 +444,7 @@ export const approve = async (
 
     let newStatus = 'Pending';
     if (!nextApprover) {
-      // This is the final approval
+      // This is the final approval - no more approvers needed
       newStatus = 'Approved';
     }
 
@@ -458,30 +474,31 @@ export const approve = async (
     // Notify the applicant about this approval phase
     await createNotification(
       leave.userId,
-      nextApprover ? 'Leave Request Progressing' : 'Leave Request Approved',
-      nextApprover
-        ? `Your ${leave.leaveType.name} leave request has been approved by ${req.user!.role}. Now pending ${nextApprover} approval.`
-        : `Your ${leave.leaveType.name} leave request from ${leave.fromDate.toLocaleDateString()} to ${leave.toDate.toLocaleDateString()} has been fully approved`,
+      newStatus === 'Approved' ? 'Leave Request Approved' : 'Leave Request Progressing',
+      newStatus === 'Approved'
+        ? `Your ${leave.leaveType.name} leave request from ${leave.fromDate.toLocaleDateString()} to ${leave.toDate.toLocaleDateString()} has been fully approved by ${req.user!.role}`
+        : `Your ${leave.leaveType.name} leave request has been approved by ${req.user!.role}. Now pending ${nextApprover} approval.`,
     );
 
     // Notify next approver(s) if there are more steps
     if (nextApprover) {
       const approverIds = await getUsersByRole(nextApprover, leave.user.departmentId);
       for (const approverId of approverIds) {
-        if (nextApprover === 'DirectorAccounts') {
-          await createNotification(
-            approverId,
-            'Leave Approved',
-            `${leave.user.name}'s ${leave.leaveType.name} leave request has been approved by ${req.user!.role}`,
-          );
-        }
-        else {
-          await createNotification(
-            approverId,
-            'Pending Leave Approval',
-            `${leave.user.name}'s ${leave.leaveType.name} leave request has been approved by ${req.user!.role} and is now pending your approval`,
-          );
-        }
+        await createNotification(
+          approverId,
+          'Pending Leave Approval',
+          `${leave.user.name}'s ${leave.leaveType.name} leave request has been approved by ${req.user!.role} and is now pending your approval`,
+        );
+      }
+    } else {
+      // Final approval - notify HR that the leave was approved
+      const hrIds = await getUsersByRole('HR');
+      for (const hrId of hrIds) {
+        await createNotification(
+          hrId,
+          'Leave Approved - Notification',
+          `${leave.user.name}'s ${leave.leaveType.name} leave request from ${leave.fromDate.toLocaleDateString()} to ${leave.toDate.toLocaleDateString()} was approved by ${req.user!.role}`,
+        );
       }
     }
 
@@ -560,6 +577,16 @@ export const reject = async (
       'Leave Request Rejected',
       `Your ${leave.leaveType.name} leave request has been rejected by ${req.user!.role}. Reason: ${reviewComments}`,
     );
+
+    // Also notify HR about the rejection
+    const hrIds = await getUsersByRole('HR');
+    for (const hrId of hrIds) {
+      await createNotification(
+        hrId,
+        'Leave Rejected - Notification',
+        `${leave.user.name}'s ${leave.leaveType.name} leave request from ${leave.fromDate.toLocaleDateString()} to ${leave.toDate.toLocaleDateString()} was rejected by ${req.user!.role}. Reason: ${reviewComments}`,
+      );
+    }
 
     res.json(updated);
   } catch (error) {

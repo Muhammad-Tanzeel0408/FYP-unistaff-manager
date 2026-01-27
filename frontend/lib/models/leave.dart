@@ -10,6 +10,7 @@ class Leave {
   final String? currentApprover;
   final bool isHalfDay;
   final String? reviewComments;
+  final String? attachmentPath;
   final DateTime? createdAt;
 
   Leave({
@@ -24,6 +25,7 @@ class Leave {
     this.currentApprover,
     this.isHalfDay = false,
     this.reviewComments,
+    this.attachmentPath,
     this.createdAt,
   });
 
@@ -53,6 +55,7 @@ class Leave {
       currentApprover: json['currentApprover'],
       isHalfDay: json['isHalfDay'] ?? false,
       reviewComments: json['reviewComments'],
+      attachmentPath: json['attachmentPath'],
       createdAt: json['createdAt'] != null
           ? DateTime.parse(json['createdAt'])
           : json['appliedAt'] != null

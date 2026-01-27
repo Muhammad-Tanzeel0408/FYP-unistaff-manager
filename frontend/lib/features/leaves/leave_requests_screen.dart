@@ -201,6 +201,80 @@ class _LeaveRequestsScreenState extends State<LeaveRequestsScreen> {
                               ),
                               _buildInfoRow('Days', leave.days == -1 ? 'Half day' : '${leave.days} days'),
                               _buildInfoRow('Reason', leave.reason),
+                              
+                              // Show attachment if it exists
+                              if (leave.attachmentPath != null && leave.attachmentPath!.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Attachment:',
+                                  style: TextStyle(fontWeight: FontWeight.bold),
+                                ),
+                                const SizedBox(height: 8),
+                                Container(
+                                  width: double.infinity,
+                                  height: 200,
+                                  decoration: BoxDecoration(
+                                    border: Border.all(color: Colors.grey.shade300),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Image.network(
+                                      leave.attachmentPath!,
+                                      fit: BoxFit.contain,
+                                      loadingBuilder: (context, child, loadingProgress) {
+                                        if (loadingProgress == null) return child;
+                                        return const Center(
+                                          child: CircularProgressIndicator(),
+                                        );
+                                      },
+                                      errorBuilder: (context, error, stackTrace) {
+                                        return Container(
+                                          padding: const EdgeInsets.all(16),
+                                          child: Column(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Icon(
+                                                Icons.error_outline,
+                                                size: 48,
+                                                color: Colors.grey.shade400,
+                                              ),
+                                              const SizedBox(height: 8),
+                                              Text(
+                                                'Unable to load attachment',
+                                                style: TextStyle(
+                                                  color: Colors.grey.shade600,
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              GestureDetector(
+                                                onTap: () {
+                                                  // You can add functionality to open attachment in browser
+                                                  ScaffoldMessenger.of(context).showSnackBar(
+                                                    SnackBar(
+                                                      content: Text('Attachment URL: ${leave.attachmentPath}'),
+                                                    ),
+                                                  );
+                                                },
+                                                child: Text(
+                                                  'Tap to view URL',
+                                                  style: TextStyle(
+                                                    color: Colors.blue.shade600,
+                                                    fontSize: 12,
+                                                    decoration: TextDecoration.underline,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              
                               const SizedBox(height: 16),
                               Row(
                                 children: [

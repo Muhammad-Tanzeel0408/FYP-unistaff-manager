@@ -37,24 +37,22 @@ class _ViewSalaryScreenState extends ConsumerState<ViewSalaryScreen> {
       final salaryMasters = await apiService.getSalaryMasters();
       final profile = await apiService.getProfile();
 
-      // Find the user's salary structure based on designation scale
+      // Find the user's salary structure - check multiple ways
       SalaryMaster? userSalaryStructure;
-      if (profile.designationName != null) {
-        // Try to find matching salary structure
-        // The designation scale (e.g., BPS-21) should match the grade
-        for (final master in salaryMasters) {
-          if (master.isActive) {
-            // For now, use the first active one or try to match based on available data
-            userSalaryStructure ??= master;
-          }
+      
+      // First, try to match based on user ID (most direct)
+      for (final master in salaryMasters) {
+        if (master.isActive && master.userId?.toString() == user.id) {
+          userSalaryStructure = master;
+          break;
         }
       }
-
-      // If we have salary slips, use the most recent one to find the structure
-      if (salaries.isNotEmpty && userSalaryStructure == null) {
+      
+      // If not found by user ID, try to match based on existing salary slips
+      if (userSalaryStructure == null && salaries.isNotEmpty) {
         final latestSlip = salaries.first;
         for (final master in salaryMasters) {
-          if (master.basic == latestSlip.basic) {
+          if (master.isActive && master.basic == latestSlip.basic) {
             userSalaryStructure = master;
             break;
           }
@@ -429,11 +427,20 @@ class _ViewSalaryScreenState extends ConsumerState<ViewSalaryScreen> {
                                 ),
                                 const SizedBox(height: 16),
                                 Text(
-                                  'No salary structure assigned',
+                                  'Salary structure not created yet',
                                   style: TextStyle(
                                     fontSize: 16,
                                     color: Colors.grey.shade600,
                                   ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Please contact Director Accounts to set up your salary structure',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.grey.shade500,
+                                  ),
+                                  textAlign: TextAlign.center,
                                 ),
                               ],
                             ),
@@ -455,53 +462,158 @@ class _ViewSalaryScreenState extends ConsumerState<ViewSalaryScreen> {
                       ),
                       const SizedBox(height: 12),
 
-                      ..._salaries.map(
-                        (salary) => Card(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          child: ExpansionTile(
-                            title: Text('${salary.monthName} ${salary.year}'),
-                            subtitle: Text(
-                              'Net Pay: ${currencyFormat.format(salary.netPay)}',
-                            ),
+                      Card(
+                        elevation: 2,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Padding(
-                                padding: const EdgeInsets.all(16.0),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _buildInfoRow(
-                                      'Basic Salary',
-                                      currencyFormat.format(salary.basic),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.history,
+                                    color: Colors.blue.shade700,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Salary Slips (${_salaries.length})',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.blue.shade700,
                                     ),
-                                    _buildInfoRow(
-                                      'Total Allowances',
-                                      currencyFormat.format(
-                                        salary.totalAllowances,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                              
+                              // Salary slips list
+                              ..._salaries.asMap().entries.map(
+                                (entry) {
+                                  final index = entry.key;
+                                  final salary = entry.value;
+                                  return Column(
+                                    children: [
+                                      ExpansionTile(
+                                        title: Text('${salary.monthName} ${salary.year}'),
+                                        subtitle: Text(
+                                          'Net Pay: ${currencyFormat.format(salary.netPay)}',
+                                        ),
+                                        leading: CircleAvatar(
+                                          radius: 16,
+                                          backgroundColor: Colors.blue.shade100,
+                                          child: Text(
+                                            '${index + 1}',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.blue.shade700,
+                                            ),
+                                          ),
+                                        ),
+                                        children: [
+                                          Container(
+                                            margin: const EdgeInsets.symmetric(horizontal: 16),
+                                            padding: const EdgeInsets.all(16.0),
+                                            decoration: BoxDecoration(
+                                              color: Colors.grey.shade50,
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                _buildInfoRow(
+                                                  'Basic Salary',
+                                                  currencyFormat.format(salary.basic),
+                                                ),
+                                                _buildInfoRow(
+                                                  'Total Allowances',
+                                                  currencyFormat.format(
+                                                    salary.totalAllowances,
+                                                  ),
+                                                  valueColor: Colors.green,
+                                                ),
+                                                _buildInfoRow(
+                                                  'Deductions',
+                                                  '- ${currencyFormat.format(salary.deductions)}',
+                                                  valueColor: Colors.red,
+                                                ),
+                                                const Divider(),
+                                                _buildInfoRow(
+                                                  'Net Pay',
+                                                  currencyFormat.format(salary.netPay),
+                                                  isBold: true,
+                                                ),
+                                                if (salary.createdAt != null)
+                                                  _buildInfoRow(
+                                                    'Generated Date',
+                                                    DateFormat(
+                                                      'dd MMM yyyy',
+                                                    ).format(salary.createdAt!),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                        ],
                                       ),
-                                      valueColor: Colors.green,
-                                    ),
-                                    _buildInfoRow(
-                                      'Deductions',
-                                      '- ${currencyFormat.format(salary.deductions)}',
-                                      valueColor: Colors.red,
-                                    ),
-                                    const Divider(),
-                                    _buildInfoRow(
-                                      'Net Pay',
-                                      currencyFormat.format(salary.netPay),
-                                      isBold: true,
-                                    ),
-                                    if (salary.createdAt != null)
-                                      _buildInfoRow(
-                                        'Generated Date',
-                                        DateFormat(
-                                          'dd MMM yyyy',
-                                        ).format(salary.createdAt!),
-                                      ),
-                                  ],
-                                ),
+                                      if (index < _salaries.length - 1)
+                                        Divider(
+                                          height: 1,
+                                          color: Colors.grey.shade300,
+                                        ),
+                                    ],
+                                  );
+                                },
                               ),
                             ],
+                          ),
+                        ),
+                      ),
+                    ] else ...[
+                      // Empty salary history state
+                      const Text(
+                        'Salary History',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      
+                      Card(
+                        elevation: 2,
+                        child: Padding(
+                          padding: const EdgeInsets.all(32.0),
+                          child: Center(
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.receipt_long_outlined,
+                                  size: 64,
+                                  color: Colors.grey.shade400,
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'No salary slips generated yet',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Salary slips will appear here once generated',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.grey.shade500,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

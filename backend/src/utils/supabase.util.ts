@@ -22,6 +22,15 @@ export const initializeSupabase = async (): Promise<void> => {
       autoRefreshToken: false,
       persistSession: false,
     },
+    db: {
+      schema: 'public',
+    },
+    global: {
+      headers: {
+        'apikey': supabaseKey,
+        'Authorization': `Bearer ${supabaseKey}`,
+      },
+    },
   });
 
   try {
@@ -30,6 +39,7 @@ export const initializeSupabase = async (): Promise<void> => {
     if (error) {
       throw new Error(`Supabase connection failed: ${error.message}`);
     }
+    console.log('✓ Supabase storage connection verified');
   } catch (error: any) {
     throw new Error(
       `Failed to verify Supabase connection: ${error.message || error}`,
@@ -82,37 +92,81 @@ export const uploadFile = async (
   path: string,
   file: Express.Multer.File,
 ): Promise<{ path: string; publicUrl: string; error: any }> => {
-  const supabase = getSupabaseClient();
+  try {
+    // Create a fresh service role client specifically for this upload
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY;
 
-  // Check if bucket exists, create if not
-  const { data: buckets } = await supabase.storage.listBuckets();
-  const bucketExists = buckets?.some((b) => b.name === bucket);
-
-  if (!bucketExists) {
-    const { error: createError } = await supabase.storage.createBucket(bucket, {
-      public: true,
-    });
-    if (createError) {
-      return { path: '', publicUrl: '', error: createError };
+    if (!supabaseUrl || !supabaseServiceKey) {
+      return { path: '', publicUrl: '', error: new Error('Supabase configuration missing') };
     }
-  }
 
-  // Use service role client to bypass RLS
-  const { data, error } = await supabase.storage
-    .from(bucket)
-    .upload(path, file.buffer, {
-      contentType: file.mimetype,
-      upsert: true,
+    const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+      global: {
+        headers: {
+          'apikey': supabaseServiceKey,
+          'Authorization': `Bearer ${supabaseServiceKey}`,
+        },
+      },
     });
 
-  if (error || !data?.path) {
+    // Check if bucket exists, create if not
+    const { data: buckets, error: listError } = await supabase.storage.listBuckets();
+    
+    if (listError) {
+      console.error('Error listing buckets:', listError);
+      return { path: '', publicUrl: '', error: listError };
+    }
+
+    const bucketExists = buckets?.some((b) => b.name === bucket);
+
+    if (!bucketExists) {
+      console.log(`Creating bucket: ${bucket}`);
+      const { error: createError } = await supabase.storage.createBucket(bucket, {
+        public: true,
+        allowedMimeTypes: ['image/*', 'application/pdf', 'text/*'],
+        fileSizeLimit: 10485760, // 10MB
+      });
+      if (createError) {
+        console.error('Error creating bucket:', createError);
+        return { path: '', publicUrl: '', error: createError };
+      }
+    }
+
+    // Upload the file using service role (should bypass RLS)
+    console.log(`Uploading file to: ${bucket}/${path}`);
+    const { data, error } = await supabase.storage
+      .from(bucket)
+      .upload(path, file.buffer, {
+        contentType: file.mimetype,
+        upsert: true,
+        cacheControl: '3600',
+      });
+
+    if (error) {
+      console.error('Upload error:', error);
+      return { path: '', publicUrl: '', error };
+    }
+
+    if (!data?.path) {
+      const noPathError = new Error('Upload succeeded but no path returned');
+      console.error('No path returned from upload');
+      return { path: '', publicUrl: '', error: noPathError };
+    }
+
+    // Get the public URL
+    const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(data.path);
+    console.log(`File uploaded successfully: ${urlData.publicUrl}`);
+
+    return { path: data.path, publicUrl: urlData.publicUrl, error: null };
+  } catch (error) {
+    console.error('Unexpected error in uploadFile:', error);
     return { path: '', publicUrl: '', error };
   }
-
-  // Get the public URL
-  const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(data.path);
-
-  return { path: data.path, publicUrl: urlData.publicUrl, error: null };
 };
 
 export const getSignedUrl = async (

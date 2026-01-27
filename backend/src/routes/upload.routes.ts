@@ -27,3 +27,9 @@ uploadRoutes.post(
   uploadController.uploadProfileImage,
 );
 
+// Test endpoint for debugging storage issues
+uploadRoutes.get(
+  '/test-storage',
+  uploadController.testStorageConnection,
+);
+
