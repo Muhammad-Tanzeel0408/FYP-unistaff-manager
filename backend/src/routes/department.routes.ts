@@ -24,20 +24,20 @@ departmentRoutes.post(
   '/',
   [body('name').notEmpty().withMessage('Name is required')],
   validateRequest,
-  authorize('DirectorAccounts'),
+  authorize('HR'),
   departmentController.create,
 );
 
 departmentRoutes.put(
   '/:id',
   validateRequest,
-  authorize('DirectorAccounts'),
+  authorize('HR'),
   departmentController.update,
 );
 
 departmentRoutes.delete(
   '/:id',
-  authorize('DirectorAccounts'),
+  authorize('HR'),
   departmentController.remove,
 );
 

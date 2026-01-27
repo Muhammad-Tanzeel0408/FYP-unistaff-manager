@@ -92,13 +92,13 @@ userRoutes.put(
   '/:id',
   upload.single('profileImage'),
   validateRequest,
-  authorize('DirectorAccounts'),
+  authorize('HR'),
   userController.update,
 );
 
 // Admin operations: Delete user
 userRoutes.delete(
   '/:id',
-  authorize('DirectorAccounts'),
+  authorize('HR'),
   userController.remove,
 );

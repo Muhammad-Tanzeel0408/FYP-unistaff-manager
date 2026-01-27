@@ -28,7 +28,7 @@ notificationRoutes.post(
     body('body').notEmpty().withMessage('Body is required'),
   ],
   validateRequest,
-  authorize('DirectorAccounts'),
+  authorize('HR'),
   notificationController.send,
 );
 

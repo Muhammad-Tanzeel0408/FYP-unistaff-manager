@@ -29,20 +29,20 @@ designationRoutes.post(
     body('status').notEmpty().withMessage('Status is required'),
   ],
   validateRequest,
-  authorize('DirectorAccounts'),
+  authorize('HR'),
   designationController.create,
 );
 
 designationRoutes.put(
   '/:id',
   validateRequest,
-  authorize('DirectorAccounts'),
+  authorize('HR'),
   designationController.update,
 );
 
 designationRoutes.delete(
   '/:id',
-  authorize('DirectorAccounts'),
+  authorize('HR'),
   designationController.remove,
 );
 

@@ -24,7 +24,7 @@ gradesRoutes.post(
     body('name').notEmpty().withMessage('Grade name is required'),
   ],
   validateRequest,
-  authorize('DirectorAccounts'),
+  authorize('HR'),
   gradesController.create,
 );
 
@@ -34,12 +34,12 @@ gradesRoutes.put(
     body('name').optional().notEmpty().withMessage('Grade name cannot be empty'),
   ],
   validateRequest,
-  authorize('DirectorAccounts'),
+  authorize('HR'),
   gradesController.update,
 );
 
 gradesRoutes.delete(
   '/:id',
-  authorize('DirectorAccounts'),
+  authorize('HR'),
   gradesController.remove,
 );
