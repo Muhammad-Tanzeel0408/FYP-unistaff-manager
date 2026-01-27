@@ -1,6 +1,6 @@
-import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import '../core/config.dart';
 import '../core/error_handler.dart';
 import '../models/user.dart';
@@ -125,20 +125,30 @@ class ApiService {
 
   Future<User> updateProfile({
     Map<String, dynamic>? data,
-    File? profileImage,
+    PlatformFile? profileImage,
   }) async {
     if (profileImage != null || (data != null && data.isNotEmpty)) {
       final formData = FormData();
 
       // Add profile image if provided
       if (profileImage != null) {
-        final fileName = profileImage.path.split('/').last;
-        formData.files.add(
-          MapEntry(
-            'profileImage',
-            await MultipartFile.fromFile(profileImage.path, filename: fileName),
-          ),
-        );
+        if (profileImage.bytes != null) {
+          // Web platform - use bytes
+          formData.files.add(
+            MapEntry(
+              'profileImage',
+              MultipartFile.fromBytes(profileImage.bytes!, filename: profileImage.name),
+            ),
+          );
+        } else if (profileImage.path != null) {
+          // Mobile platform - use path
+          formData.files.add(
+            MapEntry(
+              'profileImage',
+              await MultipartFile.fromFile(profileImage.path!, filename: profileImage.name),
+            ),
+          );
+        }
       }
 
       // Add other fields
@@ -200,9 +210,46 @@ class ApiService {
     return [];
   }
 
-  Future<Leave> createLeave(Map<String, dynamic> data) async {
-    final response = await _dio.post('/leaves', data: data);
-    return Leave.fromJson(response.data);
+  Future<Leave> createLeave(Map<String, dynamic> data, {PlatformFile? file}) async {
+    if (file != null) {
+      final formData = FormData();
+      
+      // Add the file
+      if (file.bytes != null) {
+        // Web platform - use bytes
+        formData.files.add(
+          MapEntry(
+            'file',
+            MultipartFile.fromBytes(file.bytes!, filename: file.name),
+          ),
+        );
+      } else if (file.path != null) {
+        // Mobile platform - use path
+        formData.files.add(
+          MapEntry(
+            'file',
+            await MultipartFile.fromFile(file.path!, filename: file.name),
+          ),
+        );
+      }
+      
+      // Add other fields
+      data.forEach((key, value) {
+        if (value != null) {
+          formData.fields.add(MapEntry(key, value.toString()));
+        }
+      });
+      
+      final response = await _dio.post(
+        '/leaves',
+        data: formData,
+        options: Options(contentType: 'multipart/form-data'),
+      );
+      return Leave.fromJson(response.data);
+    } else {
+      final response = await _dio.post('/leaves', data: data);
+      return Leave.fromJson(response.data);
+    }
   }
 
   Future<void> approveLeave(String leaveId, String reviewComments) async {
@@ -339,12 +386,28 @@ class ApiService {
   }
 
   // Upload Profile Image (standalone endpoint)
-  Future<String> uploadProfileImage(File imageFile, String userId) async {
-    final fileName = imageFile.path.split('/').last;
-    final formData = FormData.fromMap({
-      'file': await MultipartFile.fromFile(imageFile.path, filename: fileName),
-      'userId': userId,
-    });
+  Future<String> uploadProfileImage(PlatformFile imageFile, String userId) async {
+    final formData = FormData();
+    
+    if (imageFile.bytes != null) {
+      // Web platform - use bytes
+      formData.files.add(
+        MapEntry(
+          'file',
+          MultipartFile.fromBytes(imageFile.bytes!, filename: imageFile.name),
+        ),
+      );
+    } else if (imageFile.path != null) {
+      // Mobile platform - use path
+      formData.files.add(
+        MapEntry(
+          'file',
+          await MultipartFile.fromFile(imageFile.path!, filename: imageFile.name),
+        ),
+      );
+    }
+    
+    formData.fields.add(MapEntry('userId', userId));
 
     final response = await _dio.post(
       '/upload/profile-image',

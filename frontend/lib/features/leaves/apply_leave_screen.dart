@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:file_picker/file_picker.dart';
 import '../../services/api_service.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/custom_text_field.dart';
@@ -23,6 +24,7 @@ class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
   bool _isLoading = false;
   bool _isLoadingTypes = true;
   List<String> _leaveTypes = [];
+  PlatformFile? _selectedFile;
 
   @override
   void initState() {
@@ -101,6 +103,37 @@ class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
     return (_endDate!.difference(_startDate!).inDays + 1).toDouble();
   }
 
+  Future<void> _pickFile() async {
+    try {
+      FilePickerResult? result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
+        allowMultiple: false,
+      );
+
+      if (result != null && result.files.isNotEmpty) {
+        setState(() {
+          _selectedFile = result.files.first;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error picking file: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  void _removeFile() {
+    setState(() {
+      _selectedFile = null;
+    });
+  }
+
   Future<void> _handleSubmit() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -142,7 +175,7 @@ class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
             : _endDate!.toIso8601String(),
         'reason': _reasonController.text.trim(),
         'isHalfDay': _isHalfDay,
-      });
+      }, file: _selectedFile);
 
       if (!mounted) return;
 
@@ -184,7 +217,7 @@ class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     DropdownButtonFormField<String>(
-                      value: _leaveType,
+                      initialValue: _leaveType,
                       decoration: const InputDecoration(
                         labelText: 'Leave Type',
                         border: OutlineInputBorder(),
@@ -287,6 +320,91 @@ class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
                         }
                         return null;
                       },
+                    ),
+                    const SizedBox(height: 16),
+
+                    // File Upload Section
+                    Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.shade300),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.attach_file, color: Colors.grey),
+                              const SizedBox(width: 8),
+                              const Text(
+                                'Supporting Document (Optional)',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Upload PDF or image file (JPG, PNG)',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          if (_selectedFile == null)
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: _pickFile,
+                                icon: const Icon(Icons.upload_file),
+                                label: const Text('Choose File'),
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                ),
+                              ),
+                            )
+                          else
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.green.shade50,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.green.shade200),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    _selectedFile!.name.toLowerCase().endsWith('.pdf')
+                                        ? Icons.picture_as_pdf
+                                        : Icons.image,
+                                    color: Colors.green,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _selectedFile!.name,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: _removeFile,
+                                    icon: const Icon(Icons.close),
+                                    color: Colors.red,
+                                    constraints: const BoxConstraints(),
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 24),
                     LoadingButton(

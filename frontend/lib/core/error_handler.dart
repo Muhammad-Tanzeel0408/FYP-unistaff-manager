@@ -113,7 +113,6 @@ class ErrorHandler {
           return 'Certificate error. Please contact support.';
 
         case DioExceptionType.unknown:
-        default:
           return error.message ?? 'An unexpected error occurred.';
       }
     }

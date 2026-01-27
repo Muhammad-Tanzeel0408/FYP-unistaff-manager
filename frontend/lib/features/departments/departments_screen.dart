@@ -248,7 +248,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                           children: [
                             Expanded(
                               child: DropdownButtonFormField<String>(
-                                value: _selectedType,
+                                initialValue: _selectedType,
                                 decoration: const InputDecoration(
                                   labelText: 'Type',
                                   border: OutlineInputBorder(),
@@ -275,7 +275,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: DropdownButtonFormField<String>(
-                                value: _selectedStatus,
+                                initialValue: _selectedStatus,
                                 decoration: const InputDecoration(
                                   labelText: 'Status',
                                   border: OutlineInputBorder(),

@@ -97,6 +97,7 @@ export const uploadFile = async (
     }
   }
 
+  // Use service role client to bypass RLS
   const { data, error } = await supabase.storage
     .from(bucket)
     .upload(path, file.buffer, {

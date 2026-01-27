@@ -312,55 +312,6 @@ class _ManageSalariesScreenState extends State<ManageSalariesScreen> {
     );
   }
 
-  Future<void> _deleteSalary(SalaryMaster salary) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Salary Structure'),
-        content: Text(
-          'Are you sure you want to delete salary structure for ${salary.gradeName}${salary.user != null ? ' (${salary.user!.name})' : ''}?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-
-    // Note: Delete endpoint not in API reference, so we'll skip it
-    // if (confirmed == true) {
-    //   try {
-    //     final apiService = ApiService();
-    //     await apiService.deleteSalaryMaster(salary.id.toString());
-    //     if (mounted) {
-    //       _loadData();
-    //       ScaffoldMessenger.of(context).showSnackBar(
-    //         const SnackBar(
-    //           content: Text('Salary structure deleted successfully'),
-    //           backgroundColor: Colors.green,
-    //         ),
-    //       );
-    //     }
-    //   } catch (e) {
-    //     if (mounted) {
-    //       ScaffoldMessenger.of(context).showSnackBar(
-    //         SnackBar(
-    //           content: Text('Error: ${e.toString()}'),
-    //           backgroundColor: Colors.red,
-    //         ),
-    //       );
-    //     }
-    //   }
-    // }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(

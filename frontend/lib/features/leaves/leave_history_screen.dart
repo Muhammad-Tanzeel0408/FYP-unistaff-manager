@@ -13,7 +13,6 @@ class LeaveHistoryScreen extends StatefulWidget {
 class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
   bool _isLoading = true;
   List<Leave> _leaves = [];
-  Map<String, dynamic>? _leaveBalance;
   Map<String, dynamic>? _leaveStats;
   String _selectedFilter = 'All';
 
@@ -78,7 +77,6 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
 
       setState(() {
         _leaves = results[0] as List<Leave>;
-        _leaveBalance = results[1] as Map<String, dynamic>;
         _leaveStats = results[2] as Map<String, dynamic>;
         _isLoading = false;
       });
@@ -354,56 +352,6 @@ class _LeaveHistoryScreenState extends State<LeaveHistoryScreen> {
                 ],
               ),
             ),
-    );
-  }
-
-  Widget _buildOverviewCard(
-    String title,
-    String value,
-    String subtitle,
-    Color color,
-    IconData icon,
-  ) {
-    return Card(
-      elevation: 4,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, color: color, size: 24),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.grey,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
