@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/notifications_provider.dart';
 import '../../core/permissions.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -10,6 +11,7 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authProvider);
+    final notificationsState = ref.watch(notificationsProvider);
     final user = authState.user;
 
     if (user == null) {
@@ -17,6 +19,13 @@ class HomeScreen extends ConsumerWidget {
         body: Center(child: CircularProgressIndicator()),
       );
     }
+
+    // Fetch notifications when the screen loads
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!notificationsState.isLoading && notificationsState.notifications.isEmpty) {
+        ref.read(notificationsProvider.notifier).fetchNotifications();
+      }
+    });
 
     final availableModules = Permissions.getAvailableModules(user.role);
 
@@ -65,6 +74,7 @@ class HomeScreen extends ConsumerWidget {
             final module = availableModules[index];
             return _ModuleCard(
               module: module,
+              notificationsState: module == 'notifications' ? notificationsState : null,
               onTap: () {
                 _navigateToModule(context, module);
               },
@@ -117,10 +127,12 @@ class HomeScreen extends ConsumerWidget {
 class _ModuleCard extends StatelessWidget {
   final String module;
   final VoidCallback onTap;
+  final NotificationsState? notificationsState;
 
   const _ModuleCard({
     required this.module,
     required this.onTap,
+    this.notificationsState,
   });
 
   IconData _getIconForModule(String module) {
@@ -154,6 +166,12 @@ class _ModuleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isNotificationsModule = module == 'notifications';
+    final unreadCount = notificationsState != null 
+        ? notificationsState!.notifications.where((n) => !n.isRead).length 
+        : 0;
+    final isLoadingNotifications = notificationsState?.isLoading ?? false;
+
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(
@@ -167,10 +185,59 @@ class _ModuleCard extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                _getIconForModule(module),
-                size: 48,
-                color: Theme.of(context).primaryColor,
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    _getIconForModule(module),
+                    size: 48,
+                    color: Theme.of(context).primaryColor,
+                  ),
+                  if (isNotificationsModule && isLoadingNotifications)
+                    Positioned(
+                      right: -4,
+                      top: -4,
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Theme.of(context).colorScheme.secondary,
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (isNotificationsModule && unreadCount > 0)
+                    Positioned(
+                      right: -6,
+                      top: -6,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).primaryColor,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.white,
+                            width: 2,
+                          ),
+                        ),
+                        constraints: const BoxConstraints(
+                          minWidth: 24,
+                          minHeight: 24,
+                        ),
+                        child: Text(
+                          unreadCount > 99 ? '99+' : unreadCount.toString(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 12),
               Text(

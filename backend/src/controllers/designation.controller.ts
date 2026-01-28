@@ -67,26 +67,18 @@ export const create = async (
   next: NextFunction,
 ) => {
   try {
-    const { id, name, scale, status } = req.body;
+    const { name, scale, status } = req.body;
 
     const existing = await prisma.designation.findUnique({
-      where: { id },
-    });
-
-    if (existing) {
-      return next(new AppError(`Designation with ID ${id} already exists`, 409));
-    }
-
-    const existingName = await prisma.designation.findUnique({
       where: { name },
     });
 
-    if (existingName) {
+    if (existing) {
       return next(new AppError(`Designation with name ${name} already exists`, 409));
     }
 
     const designation = await prisma.designation.create({
-      data: { id, name, scale, status },
+      data: { name, scale, status },
     });
 
     res.status(201).json(designation);

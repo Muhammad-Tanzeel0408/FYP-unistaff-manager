@@ -23,7 +23,6 @@ designationRoutes.get(
 designationRoutes.post(
   '/',
   [
-    body('id').notEmpty().withMessage('ID is required'),
     body('name').notEmpty().withMessage('Name is required'),
     body('scale').notEmpty().withMessage('Scale is required'),
     body('status').notEmpty().withMessage('Status is required'),

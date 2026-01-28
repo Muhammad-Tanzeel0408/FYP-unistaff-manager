@@ -14,15 +14,28 @@ const getApprovalFlow = (role: string): string[] => {
     case 'HOD':
     case 'Registrar':
       return ['IC', 'VC'];
+    case 'HR':
+      return []; // HR doesn't need approval
     case 'IC':
       return ['VC'];
-    case 'Director Account':
     case 'VC':
-      return []; // HR doesn't need approval
+      return []; // VC is the final approver (no HR approval needed)
     default:
       // Administrative Staff (anyone not in the above categories)
       return ['HOD', 'Registrar', 'IC', 'VC'];
   }
+};
+
+// Calculate leave days from date range
+const calculateLeaveDays = (fromDate: Date, toDate: Date, isHalfDay: boolean): number => {
+  if (isHalfDay) return 0.5;
+  const diffTime = Math.abs(toDate.getTime() - fromDate.getTime());
+  return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+};
+
+// Check if leave qualifies for short leave approval (5 days or less, HOD final approval)
+const isShortLeaveApproval = (leaveDays: number, currentApprover: string): boolean => {
+  return leaveDays <= 5 && currentApprover === 'HOD';
 };
 
 const getNextApprover = (currentRole: string, approvalFlow: string[]): string | null => {
@@ -106,8 +119,7 @@ export const create = async (
     }
 
     // Calculate requested days
-    const diffTime = Math.abs(to.getTime() - from.getTime());
-    const requestedDays = isHalfDay ? 0.5 : Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+    const requestedDays = calculateLeaveDays(from, to, Boolean(isHalfDay));
 
     // Get applicable leave policy
     const currentYear = new Date().getFullYear();
@@ -438,13 +450,25 @@ export const approve = async (
       return next(new AppError(`Only ${leave.currentApprover} can approve this leave request at this stage`, 403));
     }
 
+    // Calculate leave days to determine approval flow
+    const leaveDays = calculateLeaveDays(leave.fromDate, leave.toDate, leave.isHalfDay);
+    
     // Get the approval flow for the leave applicant
     const approvalFlow = getApprovalFlow(leave.user.role);
     const nextApprover = getNextApprover(req.user!.role, approvalFlow);
 
+    // Check if this is a short leave (5 days or less) and HOD is approving
+    const isShortLeave = isShortLeaveApproval(leaveDays, req.user!.role);
+    
     let newStatus = 'Pending';
-    if (!nextApprover) {
-      // This is the final approval - no more approvers needed
+    let finalNextApprover = nextApprover;
+    
+    if (isShortLeave) {
+      // For short leaves, HOD approval is final
+      newStatus = 'Approved';
+      finalNextApprover = null;
+    } else if (!nextApprover) {
+      // This is the final approval for normal leaves
       newStatus = 'Approved';
     }
 
@@ -453,7 +477,7 @@ export const approve = async (
       data: {
         status: newStatus as any, // Cast to handle enum type
         reviewComments: reviewComments || null,
-        currentApprover: nextApprover,
+        currentApprover: finalNextApprover,
       },
       include: {
         user: {
@@ -476,28 +500,51 @@ export const approve = async (
       leave.userId,
       newStatus === 'Approved' ? 'Leave Request Approved' : 'Leave Request Progressing',
       newStatus === 'Approved'
-        ? `Your ${leave.leaveType.name} leave request from ${leave.fromDate.toLocaleDateString()} to ${leave.toDate.toLocaleDateString()} has been fully approved by ${req.user!.role}`
+        ? `Your ${leave.leaveType.name} leave request (${leaveDays} day${leaveDays !== 1 ? 's' : ''}) from ${leave.fromDate.toLocaleDateString()} to ${leave.toDate.toLocaleDateString()} has been fully approved by ${req.user!.role}`
         : `Your ${leave.leaveType.name} leave request has been approved by ${req.user!.role}. Now pending ${nextApprover} approval.`,
     );
 
-    // Notify next approver(s) if there are more steps
-    if (nextApprover) {
-      const approverIds = await getUsersByRole(nextApprover, leave.user.departmentId);
+    // Handle notifications based on approval type
+    if (isShortLeave) {
+      // For short leaves approved by HOD, notify the next approver in chain (IC) as information only
+      if (nextApprover) {
+        const approverIds = await getUsersByRole(nextApprover, leave.user.departmentId);
+        for (const approverId of approverIds) {
+          await createNotification(
+            approverId,
+            'Leave Approved - Notification',
+            `${leave.user.name}'s ${leave.leaveType.name} leave request (${leaveDays} day${leaveDays !== 1 ? 's' : ''}) from ${leave.fromDate.toLocaleDateString()} to ${leave.toDate.toLocaleDateString()} was approved by ${req.user!.role} (Short Leave - No further approval required)`,
+          );
+        }
+      }
+      
+      // Also notify HR about the short leave approval
+      const hrIds = await getUsersByRole('HR');
+      for (const hrId of hrIds) {
+        await createNotification(
+          hrId,
+          'Short Leave Approved - Notification',
+          `${leave.user.name}'s ${leave.leaveType.name} leave request (${leaveDays} day${leaveDays !== 1 ? 's' : ''}) was approved by ${req.user!.role} (Short Leave)`,
+        );
+      }
+    } else if (finalNextApprover) {
+      // Normal flow - notify next approver for actual approval
+      const approverIds = await getUsersByRole(finalNextApprover, leave.user.departmentId);
       for (const approverId of approverIds) {
         await createNotification(
           approverId,
           'Pending Leave Approval',
-          `${leave.user.name}'s ${leave.leaveType.name} leave request has been approved by ${req.user!.role} and is now pending your approval`,
+          `${leave.user.name}'s ${leave.leaveType.name} leave request (${leaveDays} day${leaveDays !== 1 ? 's' : ''}) has been approved by ${req.user!.role} and is now pending your approval`,
         );
       }
     } else {
-      // Final approval - notify HR that the leave was approved
+      // Final approval for normal leaves - notify HR
       const hrIds = await getUsersByRole('HR');
       for (const hrId of hrIds) {
         await createNotification(
           hrId,
           'Leave Approved - Notification',
-          `${leave.user.name}'s ${leave.leaveType.name} leave request from ${leave.fromDate.toLocaleDateString()} to ${leave.toDate.toLocaleDateString()} was approved by ${req.user!.role}`,
+          `${leave.user.name}'s ${leave.leaveType.name} leave request (${leaveDays} day${leaveDays !== 1 ? 's' : ''}) from ${leave.fromDate.toLocaleDateString()} to ${leave.toDate.toLocaleDateString()} was approved by ${req.user!.role}`,
         );
       }
     }
@@ -548,6 +595,9 @@ export const reject = async (
       return next(new AppError('Review comments are required for rejection', 400));
     }
 
+    // Calculate leave days for notification
+    const leaveDays = calculateLeaveDays(leave.fromDate, leave.toDate, leave.isHalfDay);
+
     const updated = await prisma.leaveRequest.update({
       where: { id: idInt },
       data: {
@@ -575,7 +625,7 @@ export const reject = async (
     await createNotification(
       leave.userId,
       'Leave Request Rejected',
-      `Your ${leave.leaveType.name} leave request has been rejected by ${req.user!.role}. Reason: ${reviewComments}`,
+      `Your ${leave.leaveType.name} leave request (${leaveDays} day${leaveDays !== 1 ? 's' : ''}) has been rejected by ${req.user!.role}. Reason: ${reviewComments}`,
     );
 
     // Also notify HR about the rejection
@@ -584,7 +634,7 @@ export const reject = async (
       await createNotification(
         hrId,
         'Leave Rejected - Notification',
-        `${leave.user.name}'s ${leave.leaveType.name} leave request from ${leave.fromDate.toLocaleDateString()} to ${leave.toDate.toLocaleDateString()} was rejected by ${req.user!.role}. Reason: ${reviewComments}`,
+        `${leave.user.name}'s ${leave.leaveType.name} leave request (${leaveDays} day${leaveDays !== 1 ? 's' : ''}) from ${leave.fromDate.toLocaleDateString()} to ${leave.toDate.toLocaleDateString()} was rejected by ${req.user!.role}. Reason: ${reviewComments}`,
       );
     }
 

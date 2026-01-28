@@ -1,62 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../services/api_service.dart';
+import '../../providers/notifications_provider.dart';
 import '../../models/notification.dart' as models;
 
-class NotificationsScreen extends StatefulWidget {
+class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
 
   @override
-  State<NotificationsScreen> createState() => _NotificationsScreenState();
+  ConsumerState<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
-class _NotificationsScreenState extends State<NotificationsScreen> {
-  bool _isLoading = true;
-  List<models.AppNotification> _notifications = [];
-
+class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
-    _loadNotifications();
-  }
-
-  Future<void> _loadNotifications() async {
-    try {
-      final apiService = ApiService();
-      final notifications = await apiService.getNotifications();
-      setState(() {
-        _notifications = notifications;
-        _isLoading = false;
-      });
-    } catch (e) {
-      setState(() => _isLoading = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error loading notifications: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
+    // Fetch notifications when screen loads
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(notificationsProvider.notifier).fetchNotifications();
+    });
   }
 
   void _openNotification(models.AppNotification notification, int index) {
-    // Mark as read in background if not already (fire and forget)
+    // Mark as read if not already
     if (!notification.isRead) {
-      // Update local state immediately
-      setState(() {
-        _notifications[index] = models.AppNotification(
-          id: notification.id,
-          title: notification.title,
-          body: notification.body,
-          isRead: true,
-          createdAt: notification.createdAt,
-        );
-      });
-
-      // Call API in background - don't await
-      ApiService().markNotificationsRead([int.parse(notification.id)]);
+      ref.read(notificationsProvider.notifier).markAsRead([int.parse(notification.id)]);
     }
 
     // Show notification details popup
@@ -122,68 +90,88 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final notificationsState = ref.watch(notificationsProvider);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
       ),
-      body: _isLoading
+      body: notificationsState.isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _notifications.isEmpty
-              ? const Center(child: Text('No notifications'))
-              : RefreshIndicator(
-                  onRefresh: _loadNotifications,
-                  child: ListView.builder(
-                    itemCount: _notifications.length,
-                    itemBuilder: (context, index) {
-                      final notification = _notifications[index];
-                      return Card(
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        color: notification.isRead
-                            ? Colors.white
-                            : Colors.blue[50],
-                        child: ListTile(
-                          onTap: () => _openNotification(notification, index),
-                          leading: CircleAvatar(
-                            backgroundColor: Theme.of(context).primaryColor,
-                            child: const Icon(
-                              Icons.notifications,
-                              color: Colors.white,
-                            ),
-                          ),
-                          title: Text(
-                            notification.title,
-                            style: TextStyle(
-                              fontWeight: notification.isRead
-                                  ? FontWeight.normal
-                                  : FontWeight.bold,
-                            ),
-                          ),
-                          subtitle: Text(
-                            DateFormat('dd MMM yyyy HH:mm')
-                                .format(notification.createdAt),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey[600],
-                            ),
-                          ),
-                          trailing: notification.isRead
-                              ? null
-                              : Container(
-                                  width: 10,
-                                  height: 10,
-                                  decoration: const BoxDecoration(
-                                    color: Colors.blue,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                        ),
-                      );
-                    },
+          : notificationsState.error != null
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('Error: ${notificationsState.error}'),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: () {
+                          ref.read(notificationsProvider.notifier).fetchNotifications();
+                        },
+                        child: const Text('Retry'),
+                      ),
+                    ],
                   ),
-                ),
+                )
+              : notificationsState.notifications.isEmpty
+                  ? const Center(child: Text('No notifications'))
+                  : RefreshIndicator(
+                      onRefresh: () async {
+                        await ref.read(notificationsProvider.notifier).fetchNotifications();
+                      },
+                      child: ListView.builder(
+                        itemCount: notificationsState.notifications.length,
+                        itemBuilder: (context, index) {
+                          final notification = notificationsState.notifications[index];
+                          return Card(
+                            margin: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            color: notification.isRead
+                                ? Colors.white
+                                : Colors.blue[50],
+                            child: ListTile(
+                              onTap: () => _openNotification(notification, index),
+                              leading: CircleAvatar(
+                                backgroundColor: Theme.of(context).primaryColor,
+                                child: const Icon(
+                                  Icons.notifications,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              title: Text(
+                                notification.title,
+                                style: TextStyle(
+                                  fontWeight: notification.isRead
+                                      ? FontWeight.normal
+                                      : FontWeight.bold,
+                                ),
+                              ),
+                              subtitle: Text(
+                                DateFormat('dd MMM yyyy HH:mm')
+                                    .format(notification.createdAt),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey[600],
+                                ),
+                              ),
+                              trailing: notification.isRead
+                                  ? null
+                                  : Container(
+                                      width: 10,
+                                      height: 10,
+                                      decoration: const BoxDecoration(
+                                        color: Colors.blue,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
     );
   }
 }

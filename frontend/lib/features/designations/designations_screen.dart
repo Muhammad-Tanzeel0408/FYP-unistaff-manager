@@ -63,6 +63,7 @@ class _DesignationsScreenState extends State<DesignationsScreen> {
     final scaleController =
         TextEditingController(text: designation?.scale ?? '');
     String? selectedStatus = designation?.status ?? 'Active';
+    bool isLoading = false;
 
     await showDialog(
       context: context,
@@ -102,11 +103,11 @@ class _DesignationsScreenState extends State<DesignationsScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: isLoading ? null : () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () async {
+            onPressed: isLoading ? null : () async {
               if (nameController.text.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
@@ -116,6 +117,8 @@ class _DesignationsScreenState extends State<DesignationsScreen> {
                 );
                 return;
               }
+
+              setDialogState(() => isLoading = true);
 
               try {
                   final apiService = ApiService();
@@ -146,6 +149,7 @@ class _DesignationsScreenState extends State<DesignationsScreen> {
                   );
                 }
               } catch (e) {
+                setDialogState(() => isLoading = false);
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
@@ -156,7 +160,16 @@ class _DesignationsScreenState extends State<DesignationsScreen> {
                 }
               }
             },
-            child: const Text('Save'),
+            child: isLoading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : const Text('Save'),
           ),
         ],
         ),
