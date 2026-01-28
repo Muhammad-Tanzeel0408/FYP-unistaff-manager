@@ -232,7 +232,7 @@ export const getAll = async (
   next: NextFunction,
 ) => {
   try {
-    const limit = parseInt(req.query.limit as string) || 10;
+    const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined; // No default limit
     const offset = parseInt(req.query.offset as string) || 0;
     const q = req.query.q as string;
     const departmentId = req.query.departmentId as string;
@@ -260,27 +260,39 @@ export const getAll = async (
       where.designationId = parseInt(designationId);
     }
 
+    console.log('Getting users with filters:', where);
+    console.log('Pagination:', { limit: limit || 'ALL', offset });
+
+    const queryOptions: any = {
+      where,
+      include: {
+        department: true,
+        designation: true,
+      },
+      orderBy: { id: 'desc' }, // Newest first
+    };
+
+    // Only add pagination if limit is specified
+    if (limit) {
+      queryOptions.take = limit;
+      queryOptions.skip = offset;
+    }
+
     const [users, total] = await Promise.all([
-      prisma.user.findMany({
-        where,
-        include: {
-          department: true,
-          designation: true,
-        },
-        take: limit,
-        skip: offset,
-        orderBy: { id: 'asc' },
-      }),
+      prisma.user.findMany(queryOptions),
       prisma.user.count({ where }),
     ]);
+
+    console.log(`Found ${users.length} users out of ${total} total`);
 
     res.json({
       data: users,
       total,
-      limit,
+      limit: limit || total, // Return total as limit if no limit specified
       offset,
     });
   } catch (error) {
+    console.error('Error in getAll users:', error);
     next(error);
   }
 };
@@ -397,21 +409,30 @@ export const create = async (
       const bucket = process.env.SUPABASE_BUCKET_PROFILES || 'profiles';
       const extension = file.originalname.split('.').pop();
       const filename = `${Date.now()}.${extension}`;
-      const tempUserId = `temp_${authData.user.id}`;
-      const path = `profiles/${tempUserId}/${filename}`;
+      // We'll use a temporary path first, then update it after user creation
+      const tempPath = `temp/${authData.user.id}/${filename}`;
 
-      const { publicUrl, error: uploadError } = await uploadFile(bucket, path, file);
+      const { publicUrl, error: uploadError } = await uploadFile(bucket, tempPath, file);
 
       if (uploadError) {
-        // Rollback Supabase user if image upload fails
-        await supabase.auth.admin.deleteUser(authData.user.id);
-        return next(new AppError(`Profile image upload failed: ${uploadError.message}`, 400));
+        console.error('Profile image upload failed:', uploadError);
+        // Don't fail user creation if image upload fails, just log it
+        console.warn('Continuing user creation without profile image due to upload failure');
+      } else {
+        profileImagePath = publicUrl;
       }
-
-      profileImagePath = publicUrl;
     }
 
     const result = await prisma.$transaction(async (tx: PrismaClient) => {
+      console.log('Creating user with data:', {
+        email,
+        role,
+        status: status || 'Active',
+        designationId: parseInt(designationId),
+        departmentId: parseInt(departmentId),
+        name,
+      });
+
       const user = await tx.user.create({
         data: {
           email,
@@ -439,6 +460,8 @@ export const create = async (
         },
       });
 
+      console.log('User created with ID:', user.id);
+
       await tx.designationHistory.create({
         data: {
           userId: user.id,
@@ -449,6 +472,7 @@ export const create = async (
         },
       });
 
+      console.log('Designation history created for user:', user.id);
       return user;
     });
 
@@ -461,8 +485,10 @@ export const create = async (
       },
     });
 
+    console.log('User creation completed successfully:', user?.id);
     res.status(201).json(user);
   } catch (error) {
+    console.error('Error creating user:', error);
     next(error);
   }
 };

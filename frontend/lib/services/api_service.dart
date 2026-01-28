@@ -297,7 +297,13 @@ class ApiService {
 
   // Users (Admin Operations)
   Future<List<Employee>> getUsers() async {
-    final response = await _dio.get('/users');
+    final response = await _dio.get('/users', queryParameters: {
+      'limit': 1000,     // Set a very high limit to get all users
+      'page': 1,         // Start from first page
+      'per_page': 1000,  // Alternative pagination parameter
+      'size': 1000,      // Another common pagination parameter
+      'all': true,       // Flag to request all records
+    });
     return _extractList(response.data, (json) => Employee.fromJson(json));
   }
 
