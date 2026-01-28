@@ -45,6 +45,28 @@ export const markAsRead = async (
   }
 };
 
+export const getUnreadCount = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const unreadCount = await prisma.notification.count({
+      where: {
+        userId: req.user!.id,
+        isRead: false,
+      },
+    });
+
+    res.json({
+      unreadCount,
+      userId: req.user!.id,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const send = async (
   req: AuthRequest,
   res: Response,

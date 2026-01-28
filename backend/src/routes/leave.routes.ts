@@ -62,6 +62,13 @@ leaveRoutes.get(
   leaveController.getLeaveBalance,
 );
 
+// Debug endpoint to check raw leave data
+leaveRoutes.get(
+  '/debug-data',
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
+  leaveController.debugLeaveData,
+);
+
 // Parameterized routes must come AFTER specific routes
 leaveRoutes.get(
   '/:id',

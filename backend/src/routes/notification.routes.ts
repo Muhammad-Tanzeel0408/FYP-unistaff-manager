@@ -13,6 +13,11 @@ notificationRoutes.get(
   notificationController.getAll,
 );
 
+notificationRoutes.get(
+  '/unread-count',
+  notificationController.getUnreadCount,
+);
+
 notificationRoutes.post(
   '/mark-read',
   [body('ids').isArray().withMessage('ids must be an array')],

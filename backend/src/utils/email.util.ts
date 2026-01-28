@@ -12,15 +12,29 @@ const getTransporter = (): nodemailer.Transporter | null => {
   const smtpUser = process.env.SMTP_USER;
   const smtpPass = process.env.SMTP_PASS;
 
+  console.log('SMTP Config:', {
+    host: smtpHost,
+    port: smtpPort,
+    user: smtpUser,
+    passLength: smtpPass?.length || 0
+  });
+
   if (smtpHost && smtpUser && smtpPass) {
+    const port = parseInt(smtpPort || '587');
     transporter = nodemailer.createTransport({
       host: smtpHost,
-      port: parseInt(smtpPort || '587'),
-      secure: false,
+      port: port,
+      secure: port === 465, // true for 465, false for other ports
       auth: {
         user: smtpUser,
         pass: smtpPass,
       },
+      tls: {
+        rejectUnauthorized: false
+      },
+      // Add debug logging
+      debug: process.env.NODE_ENV === 'development',
+      logger: process.env.NODE_ENV === 'development'
     });
   } else {
     console.warn('SMTP not configured. Email sending will be logged to console.');
@@ -43,6 +57,9 @@ export const sendOtpEmail = async (email: string, otp: string): Promise<void> =>
 
   if (emailTransporter) {
     try {
+      // Verify connection before sending
+      await emailTransporter.verify();
+      
       await emailTransporter.sendMail({
         from: process.env.SMTP_USER,
         to: email,
@@ -50,6 +67,8 @@ export const sendOtpEmail = async (email: string, otp: string): Promise<void> =>
         text,
         html,
       });
+      
+      console.log(`OTP email sent successfully to ${email}`);
     } catch (error) {
       console.error('Failed to send email:', error);
       throw error;
