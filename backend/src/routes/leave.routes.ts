@@ -62,6 +62,12 @@ leaveRoutes.get(
   leaveController.getLeaveBalance,
 );
 
+leaveRoutes.get(
+  '/today-status',
+  authorize('Teacher', 'DirectorAccounts', 'HOD', 'IC', 'VC', 'Registrar', 'HR'),
+  leaveController.getTodayEmployeeStatus,
+);
+
 // Debug endpoint to check raw leave data
 leaveRoutes.get(
   '/debug-data',

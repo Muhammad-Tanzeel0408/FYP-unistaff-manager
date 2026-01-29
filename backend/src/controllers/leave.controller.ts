@@ -1093,3 +1093,150 @@ export const getLeaveBalance = async (
     next(error);
   }
 };
+
+export const getTodayEmployeeStatus = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0); // Start of today
+    
+    const endOfToday = new Date(today);
+    endOfToday.setHours(23, 59, 59, 999); // End of today
+
+    // Get all active employees
+    const allEmployees = await prisma.user.findMany({
+      where: {
+        status: 'Active',
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        department: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        designation: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+      orderBy: [
+        { department: { name: 'asc' } },
+        { name: 'asc' },
+      ],
+    });
+
+    // Get all approved leave requests that cover today
+    const todayLeaves = await prisma.leaveRequest.findMany({
+      where: {
+        status: 'Approved',
+        fromDate: { lte: endOfToday },
+        toDate: { gte: today },
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        leaveType: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+    });
+
+    // Create a map of users on leave today
+    const usersOnLeaveToday = new Map();
+    todayLeaves.forEach(leave => {
+      usersOnLeaveToday.set(leave.userId, {
+        leaveType: leave.leaveType.name,
+        isHalfDay: leave.isHalfDay,
+        fromDate: leave.fromDate,
+        toDate: leave.toDate,
+        reason: leave.reason,
+      });
+    });
+
+    // Build employee status list
+    const employeeStatusList = allEmployees.map(employee => {
+      const leaveInfo = usersOnLeaveToday.get(employee.id);
+      
+      return {
+        id: employee.id,
+        name: employee.name,
+        email: employee.email,
+        role: employee.role,
+        department: employee.department,
+        designation: employee.designation,
+        status: leaveInfo ? 'Leave' : 'Present',
+        leaveDetails: leaveInfo ? {
+          leaveType: leaveInfo.leaveType,
+          isHalfDay: leaveInfo.isHalfDay,
+          fromDate: leaveInfo.fromDate,
+          toDate: leaveInfo.toDate,
+          reason: leaveInfo.reason,
+        } : null,
+      };
+    });
+
+    // Calculate summary statistics
+    const totalEmployees = employeeStatusList.length;
+    const employeesOnLeave = employeeStatusList.filter(emp => emp.status === 'Leave').length;
+    const employeesPresent = totalEmployees - employeesOnLeave;
+
+    // Group by department for better organization
+    const departmentWiseStatus = employeeStatusList.reduce((acc, employee) => {
+      const deptName = employee.department.name;
+      if (!acc[deptName]) {
+        acc[deptName] = {
+          departmentId: employee.department.id,
+          departmentName: deptName,
+          employees: [],
+          summary: {
+            total: 0,
+            present: 0,
+            onLeave: 0,
+          },
+        };
+      }
+      
+      acc[deptName].employees.push(employee);
+      acc[deptName].summary.total++;
+      if (employee.status === 'Leave') {
+        acc[deptName].summary.onLeave++;
+      } else {
+        acc[deptName].summary.present++;
+      }
+      
+      return acc;
+    }, {} as any);
+
+    res.json({
+      date: today.toISOString().split('T')[0], // YYYY-MM-DD format
+      summary: {
+        totalEmployees,
+        employeesPresent,
+        employeesOnLeave,
+        presentPercentage: totalEmployees > 0 ? Math.round((employeesPresent / totalEmployees) * 100) : 0,
+        leavePercentage: totalEmployees > 0 ? Math.round((employeesOnLeave / totalEmployees) * 100) : 0,
+      },
+      departmentWise: Object.values(departmentWiseStatus),
+      allEmployees: employeeStatusList,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

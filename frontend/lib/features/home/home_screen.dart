@@ -117,6 +117,9 @@ class HomeScreen extends ConsumerWidget {
       case 'manage_designations':
         context.push('/designations');
         break;
+      case 'current_employees':
+        context.push('/current-employees');
+        break;
       case 'payroll':
         context.push('/payroll');
         break;
@@ -157,6 +160,8 @@ class _ModuleCard extends StatelessWidget {
         return Icons.business;
       case 'manage_designations':
         return Icons.work;
+      case 'current_employees':
+        return Icons.people_outline;
       case 'payroll':
         return Icons.payments;
       default:

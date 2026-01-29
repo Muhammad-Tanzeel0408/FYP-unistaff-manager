@@ -15,6 +15,7 @@ import '../models/salary_deduction.dart';
 import '../models/attendance.dart';
 import '../models/notification.dart';
 import '../models/allowance.dart';
+import '../models/today_status.dart';
 import 'storage_service.dart';
 
 class ApiService {
@@ -668,5 +669,11 @@ class ApiService {
 
   Future<void> deleteAllowance(String id) async {
     await _dio.delete('/allowances/$id');
+  }
+
+  // Today Status for Current Employees
+  Future<TodayStatusResponse> getTodayStatus() async {
+    final response = await _dio.get('/leaves/today-status');
+    return TodayStatusResponse.fromJson(response.data);
   }
 }

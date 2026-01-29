@@ -15,6 +15,7 @@ import 'features/leaves/leave_requests_screen.dart';
 import 'features/salary/view_salary_screen.dart';
 import 'features/notifications/notifications_screen.dart';
 import 'features/employees/employees_screen.dart';
+import 'features/employees/current_employees_screen.dart';
 import 'features/departments/departments_screen.dart';
 import 'features/designations/designations_screen.dart';
 import 'features/payroll/payroll_screen.dart';
@@ -101,6 +102,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/employees',
         builder: (context, state) => const EmployeesScreen(),
+      ),
+      GoRoute(
+        path: '/current-employees',
+        builder: (context, state) => const CurrentEmployeesScreen(),
       ),
       GoRoute(
         path: '/departments',

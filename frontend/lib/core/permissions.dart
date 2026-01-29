@@ -17,6 +17,7 @@ class Permissions {
       case 'manage_employees':
       case 'manage_departments':
       case 'manage_designations':
+      case 'current_employees':
         return userRole == 'HR';
 
       case 'payroll':
@@ -39,6 +40,7 @@ class Permissions {
       'manage_employees',
       'manage_departments',
       'manage_designations',
+      'current_employees',
       'payroll',
     ];
 
@@ -67,6 +69,8 @@ class Permissions {
         return 'Manage Departments';
       case 'manage_designations':
         return 'Manage Designations';
+      case 'current_employees':
+        return 'Current Employees';
       case 'payroll':
         return 'Payroll';
       default:
