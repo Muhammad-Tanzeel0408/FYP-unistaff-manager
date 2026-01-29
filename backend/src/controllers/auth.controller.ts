@@ -225,20 +225,19 @@ export const resetPassword = async (
   next: NextFunction,
 ) => {
   try {
-    const { resetToken, newPassword, email } = req.body;
+    const { resetToken, newPassword } = req.body;
 
-    if (!resetToken || !newPassword || !email) {
-      return next(new AppError('Reset token, email, and new password are required', 400));
+    if (!resetToken || !newPassword) {
+      return next(new AppError('Reset token and new password are required', 400));
     }
 
     if (newPassword.length < 6) {
       return next(new AppError('Password must be at least 6 characters', 400));
     }
 
-    // Verify reset token
+    // Verify reset token (no need for email since resetToken should be unique)
     const tokenRecord = await prisma.otpCode.findFirst({
       where: {
-        email,
         otp: resetToken, // Reset token is stored in otp field
         used: false,
         expiresAt: { gt: new Date() },
@@ -256,9 +255,9 @@ export const resetPassword = async (
       data: { used: true },
     });
 
-    // Get user from database
+    // Get user from database using the email from token record
     const user = await prisma.user.findUnique({
-      where: { email },
+      where: { email: tokenRecord.email },
     });
 
     if (!user || !user.supabaseUserId) {
